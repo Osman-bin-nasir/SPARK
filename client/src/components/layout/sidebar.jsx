@@ -1,4 +1,17 @@
 import { NavLink } from 'react-router-dom';
+import { prefetchRoute } from '../../app/route-loaders';
+
+const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/transactions', label: 'Transactions' },
+  { to: '/approvals', label: 'Approvals' },
+  { to: '/analytics', label: 'Analytics' },
+  { to: '/insights', label: 'AI Insights' },
+  { to: '/finance', label: 'Finance' },
+  { to: '/team', label: 'Team' },
+  { to: '/integrations', label: 'Integrations' },
+  { to: '/settings', label: 'Settings' },
+];
 
 export default function Sidebar({ onNavigate }) {
   const linkClass = ({ isActive }) =>
@@ -12,15 +25,17 @@ export default function Sidebar({ onNavigate }) {
       <nav className="sidebar-nav" aria-label="Workspace pages" onClick={event => {
         if (event.target.closest('a')) onNavigate?.();
       }}>
-        <NavLink to="/dashboard" className={linkClass}>Dashboard</NavLink>
-        <NavLink to="/transactions" className={linkClass}>Transactions</NavLink>
-        <NavLink to="/approvals" className={linkClass}>Approvals</NavLink>
-        <NavLink to="/analytics" className={linkClass}>Analytics</NavLink>
-        <NavLink to="/insights" className={linkClass}>AI Insights</NavLink>
-        <NavLink to="/finance" className={linkClass}>Finance</NavLink>
-        <NavLink to="/team" className={linkClass}>Team</NavLink>
-        <NavLink to="/integrations" className={linkClass}>Integrations</NavLink>
-        <NavLink to="/settings" className={linkClass}>Settings</NavLink>
+        {NAV_ITEMS.map(({ to, label }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={linkClass}
+            onMouseEnter={() => prefetchRoute(to)}
+            onFocus={() => prefetchRoute(to)}
+          >
+            {label}
+          </NavLink>
+        ))}
       </nav>
     </aside>
   );

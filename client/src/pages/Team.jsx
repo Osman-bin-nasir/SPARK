@@ -216,6 +216,7 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
       // Update cache optimistically
       const cached = pageCache.get('team', organizationId);
       if (cached) pageCache.set('team', organizationId, { ...cached.data, members: cached.data.members.filter(m => m.user_id !== userId) });
+      pageCache.bust('insights_config', organizationId);
     } catch (err) {
       setError(err.message || 'Failed to remove member.');
     } finally {
@@ -241,6 +242,7 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
       // Update cache optimistically
       const cached = pageCache.get('team', organizationId);
       if (cached) pageCache.set('team', organizationId, { ...cached.data, members: cached.data.members.map(m => m.user_id === userId ? { ...m, role: newRole } : m) });
+      pageCache.bust('insights_config', organizationId);
     } catch (err) {
       setError(err.message || 'Failed to update role.');
     } finally {

@@ -7,6 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const { env } = require('./config/env');
 const routes = require('./routes');
+const { createCompressionMiddleware } = require('./middleware/compression.middleware');
 const { notFoundHandler, errorHandler } = require('./middleware/error.middleware');
 
 const app = express();
@@ -66,6 +67,7 @@ app.use((req, res, next) => {
 // OAuth codes and one-time bot login tokens must never enter access logs.
 morgan.token('safe-path', req => req.path);
 app.use(morgan(':method :safe-path :status :response-time ms'));
+app.use(createCompressionMiddleware());
 
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });

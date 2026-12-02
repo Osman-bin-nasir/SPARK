@@ -1,7 +1,8 @@
 import { deferEffect } from '../lib/defer-effect';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { post, get } from '../services/http';
 import { endpoints } from '../services/endpoints';
+import { pageCache } from '../services/page-cache';
 import { markDashboardSnapshotStale } from '../features/dashboard/dashboard.cache';
 import { getStoredUser, getAccessToken } from '../services/session';
 
@@ -272,25 +273,49 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
   const [financeSearchLoading, setFinanceSearchLoading] = useState(false);
   const [financeSearchError, setFinanceSearchError] = useState('');
 
-  const fetchRecent = useCallback(async () => {
+  const recentRequest = useRef(null);
+
+  const applyRecentItems = useCallback((items) => {
+    setRecent(items);
+    const inc = items.filter(t => t.transaction_type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+    const exp = items.filter(t => t.transaction_type === 'expense' || t.transaction_type === 'salary').reduce((s, t) => s + Number(t.amount || 0), 0);
+    setIncomeTotal(inc);
+    setExpenseTotal(exp);
+  }, []);
+
+  const fetchRecent = useCallback(async (force = false) => {
+    recentRequest.current?.abort();
+    const controller = new AbortController();
+    recentRequest.current = controller;
     if (!token || !organizationId) { setLoadingRecent(false); return; }
+
+    const cached = pageCache.get('finance_recent', organizationId);
+    if (cached) {
+      applyRecentItems(cached.data);
+      setLoadingRecent(false);
+      if (!force && !pageCache.isStale('finance_recent', organizationId)) return;
+    }
+
     try {
-      setLoadingRecent(true);
-      const result = await get(`${endpoints.transactions}?page_size=8`, authHeaders);
-      setRecent(result.items || []);
-      // compute quick totals from all (page 1 only as a proxy)
-      const inc = (result.items || []).filter(t => t.transaction_type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
-      const exp = (result.items || []).filter(t => t.transaction_type === 'expense' || t.transaction_type === 'salary').reduce((s, t) => s + Number(t.amount || 0), 0);
-      setIncomeTotal(inc);
-      setExpenseTotal(exp);
-    } catch  {
+      if (!cached) setLoadingRecent(true);
+      const result = await get(`${endpoints.transactions}?page_size=8&include_total=false`, {
+        ...authHeaders,
+        signal: controller.signal
+      });
+      if (controller.signal.aborted) return;
+      const items = result.items || [];
+      pageCache.set('finance_recent', organizationId, items);
+      applyRecentItems(items);
+    } catch {
       // silently fail — page still usable
     } finally {
-      setLoadingRecent(false);
+      if (!controller.signal.aborted) setLoadingRecent(false);
     }
-  }, [token, organizationId, authHeaders]);
+  }, [token, organizationId, authHeaders, applyRecentItems]);
 
-  useEffect(() => deferEffect(() => { fetchRecent();
+  useEffect(() => deferEffect(() => {
+    fetchRecent();
+    return () => recentRequest.current?.abort();
   }), [fetchRecent]);
 
   async function handleFinanceSearch(event) {
@@ -353,10 +378,15 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
         category: form.category,
         transaction_date: form.transaction_date,
       }, authHeaders);
+      pageCache.bustNs('finance_recent');
+      pageCache.bustNs('transactions');
+      pageCache.bustNs('approvals');
+      pageCache.bustNs('analytics');
+      pageCache.bustNs('insights');
       markDashboardSnapshotStale(organizationId);
       setNotice(`✓ Entry recorded: ${form.vendor} — ${formatCurrency(form.amount)}`);
       setForm({ ...createEmptyForm(), transaction_type: form.transaction_type });
-      fetchRecent();
+      fetchRecent(true);
     } catch (err) {
       setError(err.message || 'Failed to record entry.');
     } finally {

@@ -12,6 +12,7 @@ const workspaceInvitationsMigration = require('./011_workspace_invitations');
 const botConversationsMigration = require('./012_bot_conversations');
 const secureSessionsMigration = require('./013_secure_sessions');
 const transactionPerformanceIndexesMigration = require('./014_transaction_performance_indexes');
+const queryPerformanceIndexesMigration = require('./015_query_performance_indexes');
 
 const migrations = [
   initialSchemaMigration,
@@ -27,7 +28,8 @@ const migrations = [
   workspaceInvitationsMigration,
   botConversationsMigration,
   secureSessionsMigration,
-  transactionPerformanceIndexesMigration
+  transactionPerformanceIndexesMigration,
+  queryPerformanceIndexesMigration
 ];
 
 const latestMigrationName = migrations[migrations.length - 1]?.name || null;

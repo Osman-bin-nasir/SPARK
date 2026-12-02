@@ -178,8 +178,23 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
         return;
       }
 
+      const shouldPreloadBlob = Boolean(
+        tx.document && tx.document.storage_kind && tx.document.storage_kind !== 'inline_text'
+      );
+
+      if (shouldPreloadBlob) {
+        setLoadingPreview(true);
+      }
+
+      const detailPromise = get(`${endpoints.transactions}/${tx.id}`, { ...authHeaders, signal: controller.signal });
+      const blobPromise = shouldPreloadBlob
+        ? getBlob(`${endpoints.transactions}/${tx.id}/document`, { ...authHeaders, signal: controller.signal })
+            .then((blob) => ({ ok: true, blob }))
+            .catch((error) => ({ ok: false, error }))
+        : null;
+
       try {
-        const transaction = await get(`${endpoints.transactions}/${tx.id}`, { ...authHeaders, signal: controller.signal });
+        const transaction = await detailPromise;
 
         if (cancelled) {
           return;
@@ -188,6 +203,23 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
         setDetail(transaction);
 
         if (!transaction.document || transaction.document.storage_kind === 'inline_text') {
+          setLoadingPreview(false);
+          return;
+        }
+
+        if (blobPromise) {
+          const docResult = await blobPromise;
+          if (cancelled) {
+            return;
+          }
+
+          if (docResult.ok) {
+            const objectUrl = URL.createObjectURL(docResult.blob);
+            setPreviewUrl(objectUrl);
+          } else {
+            setPreviewError(docResult.error?.message || 'Failed to load document preview.');
+          }
+          setLoadingPreview(false);
           return;
         }
 
@@ -214,6 +246,7 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
         }
       } catch (error) {
         if (!cancelled) {
+          setLoadingPreview(false);
           setPreviewError(error.message || 'Failed to load transaction details.');
         }
       }
@@ -268,6 +301,9 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
       setDraft({ identity: reviewIdentity, edits: {} });
       pageCache.bustNs('approvals');
       pageCache.bustNs('transactions');
+      pageCache.bustNs('analytics');
+      pageCache.bustNs('insights');
+      pageCache.bustNs('finance_recent');
       markDashboardSnapshotStale(organizationId);
       setFeedback({ tone: 'success', text: 'Changes saved. This receipt is still pending review.' });
     } catch (error) {
@@ -305,6 +341,9 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
       setDetail(null);
       pageCache.bustNs('approvals');
       pageCache.bustNs('transactions');
+      pageCache.bustNs('analytics');
+      pageCache.bustNs('insights');
+      pageCache.bustNs('finance_recent');
       markDashboardSnapshotStale(organizationId);
       await fetchApprovals();
       setCurrentIndex((current) => Math.min(current, Math.max(0, nextPending.length - 1)));
@@ -344,6 +383,9 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
       setDetail(null);
       pageCache.bustNs('approvals');
       pageCache.bustNs('transactions');
+      pageCache.bustNs('analytics');
+      pageCache.bustNs('insights');
+      pageCache.bustNs('finance_recent');
       markDashboardSnapshotStale(organizationId);
       await fetchApprovals();
       setCurrentIndex((current) => Math.min(current, Math.max(0, nextPending.length - 1)));

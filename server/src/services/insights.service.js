@@ -36,12 +36,14 @@ function toMonthKey(date) {
   return toDateString(date).slice(0, 7);
 }
 
+const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC'
+});
+
 function formatMonthLabel(monthKey) {
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(new Date(`${monthKey}-01T00:00:00.000Z`));
+  return MONTH_LABEL_FORMATTER.format(new Date(`${monthKey}-01T00:00:00.000Z`));
 }
 
 function calculatePercentageChange(current, previous) {

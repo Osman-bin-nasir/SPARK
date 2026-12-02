@@ -84,12 +84,14 @@ function toMonthKey(date) {
   return toDateString(date).slice(0, 7);
 }
 
+const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC'
+});
+
 function formatMonthLabel(monthKey) {
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(new Date(`${monthKey}-01T00:00:00.000Z`));
+  return MONTH_LABEL_FORMATTER.format(new Date(`${monthKey}-01T00:00:00.000Z`));
 }
 
 function parseRange(value) {
@@ -243,9 +245,29 @@ function buildSheetRows({ timeRange, summary, monthlyBreakdown }) {
   ];
 }
 
+function aggregateMonthlyRows(monthlyRows) {
+  return monthlyRows.reduce(
+    (acc, row) => ({
+      total_income: acc.total_income + Number(row.total_income || 0),
+      total_expense: acc.total_expense + Number(row.total_expense || 0),
+      total_salary: acc.total_salary + Number(row.total_salary || 0),
+      transaction_count: acc.transaction_count + Number(row.transaction_count || 0)
+    }),
+    {
+      total_income: 0,
+      total_expense: 0,
+      total_salary: 0,
+      transaction_count: 0
+    }
+  );
+}
+
 async function getPerformance({ organizationId, query }) {
   const range = parseRange(query?.range);
-  const bounds = await performanceRepository.getTransactionDateBounds({ organizationId });
+  // Only "all" needs the earliest transaction date to determine start_date.
+  const bounds = range.key === 'all'
+    ? await performanceRepository.getTransactionDateBounds({ organizationId })
+    : { min_date: null, max_date: null };
   const timeRange = resolveTimeRange(range, bounds);
 
   if (!timeRange.start_date) {
@@ -269,12 +291,7 @@ async function getPerformance({ organizationId, query }) {
     };
   }
 
-  const [summaryRow, monthlyRows, categoryRows] = await Promise.all([
-    performanceRepository.getPerformanceSummary({
-      organizationId,
-      startDate: timeRange.start_date,
-      endDate: timeRange.end_date
-    }),
+  const [monthlyRows, categoryRows] = await Promise.all([
     performanceRepository.listMonthlyPerformanceBreakdown({
       organizationId,
       startDate: timeRange.start_date,
@@ -287,7 +304,7 @@ async function getPerformance({ organizationId, query }) {
     })
   ]);
 
-  const summary = normalizeSummary(summaryRow);
+  const summary = normalizeSummary(aggregateMonthlyRows(monthlyRows));
   const monthlyBreakdown = buildMonthlyBreakdown(timeRange.start_date, timeRange.end_date, monthlyRows);
   const categoryBreakdown = buildCategoryBreakdown(categoryRows);
 

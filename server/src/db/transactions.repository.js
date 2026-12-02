@@ -315,6 +315,7 @@ async function listTransactions(
            t.status,
            t.created_at,
            d.id AS document_id,
+           d.storage_kind,
            d.stored_name,
            d.file_type,
            a.id AS approval_id,
@@ -355,6 +356,7 @@ async function listTransactions(
       document: row.document_id
         ? {
             id: row.document_id,
+            storage_kind: row.storage_kind,
             stored_name: row.stored_name,
             file_type: row.file_type
           }
@@ -498,7 +500,7 @@ async function searchTransactionsByText(
            a.approved_by,
            a.approved_at,
            CASE
-             WHEN t.vendor_id IN (SELECT vendor_id FROM vendor_aliases WHERE normalized_alias = $4) THEN 1.0
+             WHEN t.vendor_id IN (SELECT vendor_id FROM vendor_aliases WHERE organization_id = $1 AND normalized_alias = $4) THEN 1.0
              WHEN LOWER(t.category) = $4 THEN 0.85
              WHEN LOWER(t.transaction_type) = $4 THEN 0.75
              ELSE 0.5
@@ -602,18 +604,20 @@ async function summarizeTransactions(
            COALESCE(MIN(t.amount), 0)::numeric(14, 2) AS min_amount,
            COALESCE(MAX(t.amount), 0)::numeric(14, 2) AS max_amount
     FROM transactions t
-    LEFT JOIN vendors v ON t.vendor_id = v.id
     WHERE ${whereClause}
   `;
 
   const groupExpression = buildSummaryGroupExpression(groupBy);
+  const breakdownVendorJoin = groupBy === 'vendor'
+    ? 'LEFT JOIN vendors v ON t.vendor_id = v.id'
+    : '';
   const breakdownQuery = `
     SELECT ${groupExpression} AS group_value,
            COUNT(*)::int AS transaction_count,
            COALESCE(SUM(t.amount), 0)::numeric(14, 2) AS total_amount,
            COALESCE(AVG(t.amount), 0)::numeric(14, 2) AS average_amount
     FROM transactions t
-    LEFT JOIN vendors v ON t.vendor_id = v.id
+    ${breakdownVendorJoin}
     WHERE ${whereClause}
     GROUP BY ${groupExpression}
     ORDER BY total_amount DESC, transaction_count DESC

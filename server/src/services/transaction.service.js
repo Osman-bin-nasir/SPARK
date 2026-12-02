@@ -135,6 +135,7 @@ function validateTransactionUpdatePayload(payload) {
 async function listTransactions({ organizationId, query }) {
   const page = parsePositiveInteger(query.page, 1);
   const pageSize = Math.min(parsePositiveInteger(query.page_size || query.pageSize, 20), 100);
+  const includeTotal = String(query.include_total ?? query.includeTotal ?? 'true').toLowerCase() !== 'false';
 
   let vendorId = undefined;
   if (query.vendor) {
@@ -145,7 +146,7 @@ async function listTransactions({ organizationId, query }) {
         pagination: {
           page,
           page_size: pageSize,
-          total: 0
+          total: includeTotal ? 0 : null
         }
       };
     }
@@ -160,7 +161,8 @@ async function listTransactions({ organizationId, query }) {
     transactionType: query.transaction_type,
     vendorId,
     startDate: query.start_date,
-    endDate: query.end_date
+    endDate: query.end_date,
+    includeTotal
   });
 
   return {

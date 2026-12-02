@@ -2,6 +2,7 @@ import { deferEffect } from '../lib/defer-effect';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { get, patch } from '../services/http';
 import { endpoints } from '../services/endpoints';
+import { pageCache } from '../services/page-cache';
 
 const currencyFormatter = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -41,7 +42,7 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
   const insightsRequest = useRef(null);
 
   // Fetch settings & members
-  const fetchConfig = useCallback(async () => {
+  const fetchConfig = useCallback(async ({ silent = false } = {}) => {
     configRequest.current?.abort();
     const controller = new AbortController();
     configRequest.current = controller;
@@ -49,15 +50,32 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
       setLoadingConfig(false);
       return;
     }
-    try {
-      setLoadingConfig(true);
+
+    const directCachedConfig = pageCache.get('insights_config', activeOrganizationId);
+    const cachedConfig = directCachedConfig || pageCache.get('team', activeOrganizationId);
+    const cacheNamespace = directCachedConfig ? 'insights_config' : 'team';
+    if (cachedConfig) {
+      setOrgInfo(cachedConfig.data.organization || null);
+      setMembers(cachedConfig.data.members || []);
+      setLoadingConfig(false);
       setConfigError('');
+      if (!pageCache.isStale(cacheNamespace, activeOrganizationId)) {
+        return;
+      }
+    }
+
+    try {
+      if (!cachedConfig && !silent) setLoadingConfig(true);
+      if (!silent) setConfigError('');
       const result = await get(endpoints.organizationsTeam, { ...authHeaders, signal: controller.signal });
       if (controller.signal.aborted) return;
+      pageCache.set('insights_config', activeOrganizationId, result);
       setOrgInfo(result.organization || null);
       setMembers(result.members || []);
     } catch (err) {
-      if (!controller.signal.aborted && err.name !== 'AbortError') setConfigError(err.message || 'Failed to load organization settings.');
+      if (!controller.signal.aborted && err.name !== 'AbortError' && !cachedConfig && !silent) {
+        setConfigError(err.message || 'Failed to load organization settings.');
+      }
     } finally {
       if (!controller.signal.aborted) setLoadingConfig(false);
     }
@@ -72,14 +90,27 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
       setLoadingInsights(false);
       return;
     }
+
+    const insightsCacheKey = `${activeOrganizationId}:${activeTab}`;
+    const cachedInsights = pageCache.get('insights', insightsCacheKey);
+    if (cachedInsights) {
+      setInsightsData(cachedInsights.data);
+      setLoadingInsights(false);
+      setInsightsError('');
+      if (!pageCache.isStale('insights', insightsCacheKey)) {
+        return;
+      }
+    }
+
     try {
-      setLoadingInsights(true);
+      if (!cachedInsights) setLoadingInsights(true);
       setInsightsError('');
       const result = await get(`${endpoints.insights}?period=${activeTab}`, { ...authHeaders, signal: controller.signal });
       if (controller.signal.aborted) return;
+      pageCache.set('insights', insightsCacheKey, result);
       setInsightsData(result);
     } catch (err) {
-      if (!controller.signal.aborted && err.name !== 'AbortError') {
+      if (!controller.signal.aborted && err.name !== 'AbortError' && !cachedInsights) {
         setInsightsError(err.message || `Failed to load ${activeTab} insights.`);
         setInsightsData(null);
       }
@@ -112,11 +143,15 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
         },
         authHeaders
       );
+      configRequest.current?.abort();
       setOrgInfo(prev => ({
         ...prev,
         insights_frequency: result.insights_frequency,
         insights_recipients: result.insights_recipients
       }));
+      pageCache.bust('insights_config', activeOrganizationId);
+      pageCache.bust('team', activeOrganizationId);
+      void fetchConfig({ silent: true });
       setNotice('AI Insights configuration saved.');
       setTimeout(() => setNotice(''), 3000);
     } catch (err) {
@@ -136,9 +171,13 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
         { receive_insights: !currentVal },
         authHeaders
       );
+      configRequest.current?.abort();
       setMembers(prev =>
         prev.map(m => (m.user_id === userId ? { ...m, receive_insights: result.receive_insights } : m))
       );
+      pageCache.bust('insights_config', activeOrganizationId);
+      pageCache.bust('team', activeOrganizationId);
+      void fetchConfig({ silent: true });
     } catch (err) {
       setConfigError(err.message || 'Failed to update recipient preference.');
     } finally {
