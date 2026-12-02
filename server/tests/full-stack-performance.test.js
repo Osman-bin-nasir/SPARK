@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const { Readable } = require('node:stream');
 const zlib = require('node:zlib');
 const express = require('express');
 const { PGlite } = require('@electric-sql/pglite');
@@ -46,6 +47,10 @@ test('parseAcceptEncoding respects quality values and prefers br over gzip', () 
   assert.equal(parseAcceptEncoding('gzip, br;q=0'), 'gzip');
   assert.equal(parseAcceptEncoding('br;q=0.5, gzip;q=0.9'), 'gzip');
   assert.equal(parseAcceptEncoding('br;q=0, gzip;q=0'), null);
+  assert.equal(parseAcceptEncoding('br;q=0, gzip;q=0, *;q=1'), null);
+  assert.equal(parseAcceptEncoding('br;q=0, *;q=1'), 'gzip');
+  assert.equal(parseAcceptEncoding('*, br;q=0'), 'gzip');
+  assert.equal(parseAcceptEncoding('*'), 'br');
   assert.equal(parseAcceptEncoding('identity'), null);
 });
 
@@ -70,6 +75,23 @@ test('compression middleware compresses large JSON and streamed text while skipp
     res.write('spark-stream-chunk-'.repeat(80));
     res.write('second-stream-chunk-'.repeat(80));
     res.end();
+  });
+  const pipedChunk = Buffer.from('A'.repeat(32 * 1024));
+  const pipedChunkCount = 16; // 512 KB total, well above zlib highWaterMark
+  app.get('/piped-large', (_req, res) => {
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    let sent = 0;
+    const source = new Readable({
+      read() {
+        if (sent >= pipedChunkCount) {
+          this.push(null);
+          return;
+        }
+        sent += 1;
+        this.push(pipedChunk);
+      }
+    });
+    source.pipe(res);
   });
   app.get('/empty', (_req, res) => {
     res.status(204).end();
@@ -108,6 +130,19 @@ test('compression middleware compresses large JSON and streamed text while skipp
       zlib.gunzipSync(streamedResponse.body).toString('utf8'),
       'spark-stream-chunk-'.repeat(80) + 'second-stream-chunk-'.repeat(80)
     );
+
+    const expectedPipedLength = pipedChunk.length * pipedChunkCount;
+    for (const [encoding, decompress] of [
+      ['br', zlib.brotliDecompressSync],
+      ['gzip', zlib.gunzipSync]
+    ]) {
+      const pipedResponse = await rawHttpRequest(port, '/piped-large', { 'accept-encoding': encoding });
+      assert.equal(pipedResponse.statusCode, 200);
+      assert.equal(pipedResponse.headers['content-encoding'], encoding);
+      assert.ok(pipedResponse.body.length < expectedPipedLength / 10);
+      const decompressed = decompress(pipedResponse.body);
+      assert.equal(decompressed.length, expectedPipedLength);
+    }
 
     const emptyResponse = await rawHttpRequest(port, '/empty', { 'accept-encoding': 'br, gzip' });
     assert.equal(emptyResponse.statusCode, 204);

@@ -8,8 +8,9 @@ function parseAcceptEncoding(headerValue) {
     return null;
   }
 
-  let brQuality = 0;
-  let gzipQuality = 0;
+  let brQuality = null;
+  let gzipQuality = null;
+  let wildcardQuality = null;
 
   for (const part of String(headerValue).split(',')) {
     const [rawEncoding, ...params] = part.trim().toLowerCase().split(';');
@@ -29,20 +30,23 @@ function parseAcceptEncoding(headerValue) {
     }
 
     if (encoding === 'br') {
-      brQuality = Math.max(brQuality, quality);
+      brQuality = brQuality === null ? quality : Math.max(brQuality, quality);
     } else if (encoding === 'gzip') {
-      gzipQuality = Math.max(gzipQuality, quality);
+      gzipQuality = gzipQuality === null ? quality : Math.max(gzipQuality, quality);
     } else if (encoding === '*') {
-      if (brQuality === 0) brQuality = quality;
-      if (gzipQuality === 0) gzipQuality = quality;
+      wildcardQuality = wildcardQuality === null ? quality : Math.max(wildcardQuality, quality);
     }
   }
 
-  if (brQuality > 0 && brQuality >= gzipQuality) {
+  // Per RFC 9110, "*" only applies to encodings not explicitly listed.
+  const effectiveBr = brQuality !== null ? brQuality : (wildcardQuality ?? 0);
+  const effectiveGzip = gzipQuality !== null ? gzipQuality : (wildcardQuality ?? 0);
+
+  if (effectiveBr > 0 && effectiveBr >= effectiveGzip) {
     return 'br';
   }
 
-  if (gzipQuality > 0) {
+  if (effectiveGzip > 0) {
     return 'gzip';
   }
 
@@ -162,6 +166,8 @@ function createCompressionMiddleware({ threshold = DEFAULT_THRESHOLD_BYTES } = {
     let decided = false;
     let bypassed = false;
     let pendingStatusMessage = null;
+    let waitingForCompressorDrain = false;
+    let emittingCompressorDrain = false;
 
     function applyWriteHeadArgs(statusCode, statusMessage, headers) {
       let resolvedHeaders = headers;
@@ -226,14 +232,31 @@ function createCompressionMiddleware({ threshold = DEFAULT_THRESHOLD_BYTES } = {
           stream.pause();
         }
       });
+      stream.on('drain', () => {
+        if (!waitingForCompressorDrain) {
+          return;
+        }
+        waitingForCompressorDrain = false;
+        emittingCompressorDrain = true;
+        try {
+          res.emit('drain');
+        } finally {
+          emittingCompressorDrain = false;
+        }
+      });
       res.on('drain', () => {
+        if (emittingCompressorDrain) {
+          return;
+        }
         if (stream) {
           stream.resume();
         }
       });
       stream.on('end', () => {
-        flushWriteHead();
-        originalEnd();
+        if (!res.writableEnded && !res.destroyed) {
+          flushWriteHead();
+          originalEnd();
+        }
       });
       stream.on('error', () => {
         if (!res.writableEnded) {
@@ -272,7 +295,9 @@ function createCompressionMiddleware({ threshold = DEFAULT_THRESHOLD_BYTES } = {
         return originalWrite(chunk, chunkEncoding, callback);
       }
 
-      return stream.write(chunk, chunkEncoding, callback);
+      const canContinue = stream.write(chunk, chunkEncoding, callback);
+      waitingForCompressorDrain = !canContinue;
+      return canContinue;
     };
 
     res.end = function interceptedEnd(chunk, chunkEncoding, callback) {

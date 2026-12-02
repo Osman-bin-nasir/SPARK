@@ -58,6 +58,7 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
       setOrgInfo(cachedConfig.data.organization || null);
       setMembers(cachedConfig.data.members || []);
       setLoadingConfig(false);
+      setConfigError('');
       if (!pageCache.isStale(cacheNamespace, activeOrganizationId)) {
         return;
       }
@@ -142,6 +143,7 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
         },
         authHeaders
       );
+      configRequest.current?.abort();
       setOrgInfo(prev => ({
         ...prev,
         insights_frequency: result.insights_frequency,
@@ -168,6 +170,7 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
         { receive_insights: !currentVal },
         authHeaders
       );
+      configRequest.current?.abort();
       setMembers(prev =>
         prev.map(m => (m.user_id === userId ? { ...m, receive_insights: result.receive_insights } : m))
       );
