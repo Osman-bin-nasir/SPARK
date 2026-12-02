@@ -4,8 +4,8 @@ async function findExactMatch({ normalizedAlias, organizationId }, client = pool
   const { rows } = await client.query(
     `SELECT va.vendor_id
      FROM vendor_aliases va
-     JOIN vendors v ON va.vendor_id = v.id
-     WHERE va.normalized_alias = $1 AND v.organization_id = $2
+     WHERE va.organization_id = $2
+       AND va.normalized_alias = $1
      LIMIT 1`,
     [normalizedAlias, organizationId]
   );
@@ -16,8 +16,9 @@ async function findFuzzyMatch({ normalizedAlias, organizationId }, client = pool
   const { rows } = await client.query(
     `SELECT va.vendor_id, similarity(va.normalized_alias, $1) AS sim
      FROM vendor_aliases va
-     JOIN vendors v ON va.vendor_id = v.id
-     WHERE v.organization_id = $2 AND similarity(va.normalized_alias, $1) > 0.65
+     WHERE va.organization_id = $2
+       AND va.normalized_alias % $1
+       AND similarity(va.normalized_alias, $1) > 0.65
      ORDER BY sim DESC, va.normalized_alias ASC, va.id ASC
      LIMIT 1`,
     [normalizedAlias, organizationId]

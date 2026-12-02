@@ -1,5 +1,6 @@
 const { verifyAccessToken } = require('../utils/jwt');
 const { HttpError } = require('../utils/http-error');
+const sessionService = require('../services/session.service');
 
 async function requireAuth(req, _res, next) {
   const authorization = req.get('authorization');
@@ -18,7 +19,9 @@ async function requireAuth(req, _res, next) {
 
   try {
     const payload = verifyAccessToken(token);
-    if(payload.sid&&!await require('../services/session.service').active(payload.sid,payload.sub))throw new HttpError(401,'Session revoked');
+    if (payload.sid && !(await sessionService.active(payload.sid, payload.sub))) {
+      throw new HttpError(401, 'Session revoked');
+    }
     req.auth = {
       userId: payload.sub,
       email: payload.email,
@@ -53,7 +56,9 @@ async function optionalAuth(req, _res, next) {
 
   try {
     const payload = verifyAccessToken(token);
-    if(payload.sid&&!await require('../services/session.service').active(payload.sid,payload.sub))throw new HttpError(401,'Session revoked');
+    if (payload.sid && !(await sessionService.active(payload.sid, payload.sub))) {
+      throw new HttpError(401, 'Session revoked');
+    }
     req.auth = {
       userId: payload.sub,
       email: payload.email,

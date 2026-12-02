@@ -187,14 +187,34 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
 
     setExpandedId(id);
     setExpandedData(null);
-    setLoadingPreview(false);
     setPreviewError('');
+
+    const listItem = transactions.find((item) => item.id === id);
+    const hasKnownDocument = Boolean(listItem?.document);
+    setLoadingPreview(hasKnownDocument);
+
+    const detailPromise = get(`${endpoints.transactions}/${id}`, { ...authHeaders, signal: controller.signal });
+    const documentPromise = hasKnownDocument
+      ? getBlob(`${endpoints.transactions}/${id}/document`, { ...authHeaders, signal: controller.signal })
+          .then((blob) => ({ ok: true, blob }))
+          .catch((error) => ({ ok: false, error }))
+      : null;
+
     try {
-      const res = await get(`${endpoints.transactions}/${id}`, { ...authHeaders, signal: controller.signal });
+      const res = await detailPromise;
       if (controller.signal.aborted) return;
       setExpandedData(res);
 
-      if (res.document) {
+      if (documentPromise) {
+        const docResult = await documentPromise;
+        if (controller.signal.aborted) return;
+        if (docResult.ok) {
+          setPreviewUrl(URL.createObjectURL(docResult.blob));
+        } else {
+          setPreviewError(docResult.error?.message || 'Failed to load document preview.');
+        }
+        setLoadingPreview(false);
+      } else if (res.document) {
         setLoadingPreview(true);
         try {
           const blob = await getBlob(`${endpoints.transactions}/${id}/document`, { ...authHeaders, signal: controller.signal });
@@ -207,7 +227,10 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
         }
       }
     } catch (e) {
-      if (!controller.signal.aborted) setPreviewError(e.message);
+      if (!controller.signal.aborted) {
+        setLoadingPreview(false);
+        setPreviewError(e.message);
+      }
     }
   };
 
@@ -230,6 +253,9 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
       // Bust namespace cache because edits change the list
       pageCache.bustNs('transactions');
       pageCache.bustNs('approvals');
+      pageCache.bustNs('analytics');
+      pageCache.bustNs('insights');
+      pageCache.bustNs('finance_recent');
       markDashboardSnapshotStale(organizationId);
       fetchTransactions();
     } catch (e) {

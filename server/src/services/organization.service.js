@@ -55,13 +55,14 @@ function serializeOrganization(organization) {
 }
 
 async function getOrganizationTeam({ organizationId }) {
-  const organization = await organizationsRepository.findOrganizationById(organizationId);
+  const [organization, members] = await Promise.all([
+    organizationsRepository.findOrganizationById(organizationId),
+    organizationsRepository.listOrganizationMembers({ organizationId })
+  ]);
 
   if (!organization) {
     throw new HttpError(404, 'Organization not found');
   }
-
-  const members = await organizationsRepository.listOrganizationMembers({ organizationId });
 
   return {
     organization: serializeOrganization(organization),

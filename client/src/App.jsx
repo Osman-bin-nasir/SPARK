@@ -2,14 +2,8 @@ import { deferEffect } from './lib/defer-effect';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import './App.css';
-import LoginPage from './features/login/login.page';
-import SignupPage from './features/signup/signup.page';
 import AppShell from './components/layout/app-shell';
-import PrivacyPolicyPage from './pages/PrivacyPolicy';
-import TermsOfServicePage from './pages/TermsOfService';
-import ContactPage from './pages/Contact';
-import LandingPage from './pages/Landing';
-import InvitationPage from './pages/Invitation';
+import { routeLoaders } from './app/route-loaders';
 import { post, restoreSession } from './services/http';
 import { endpoints, API_BASE_URL } from './services/endpoints';
 import { clearSession, getStoredUser, getAccessToken, startSession, syncSessionFromStorage } from './services/session';
@@ -22,15 +16,22 @@ import {
 
 const TELEGRAM_TOKEN_STORAGE_KEY = 'spark.telegram-link-token';
 const WHATSAPP_TOKEN_STORAGE_KEY = 'spark.whatsapp-link-token';
-const DashboardPage = lazy(() => import('./features/dashboard/dashboard.page'));
-const IntegrationsPage = lazy(() => import('./pages/Integrations'));
-const TransactionsPage = lazy(() => import('./pages/Transactions'));
-const ApprovalsPage = lazy(() => import('./pages/Approvals'));
-const AnalyticsPage = lazy(() => import('./pages/Analytics'));
-const InsightsPage = lazy(() => import('./pages/Insights'));
-const FinancePage = lazy(() => import('./pages/Finance'));
-const TeamPage = lazy(() => import('./pages/Team'));
-const SettingsPage = lazy(() => import('./pages/Settings'));
+const LandingPage = lazy(routeLoaders['/']);
+const LoginPage = lazy(routeLoaders['/login']);
+const SignupPage = lazy(routeLoaders['/signup']);
+const InvitationPage = lazy(routeLoaders['/invite']);
+const PrivacyPolicyPage = lazy(routeLoaders['/privacy-policy']);
+const TermsOfServicePage = lazy(routeLoaders['/terms-of-service']);
+const ContactPage = lazy(routeLoaders['/contact']);
+const DashboardPage = lazy(routeLoaders['/dashboard']);
+const IntegrationsPage = lazy(routeLoaders['/integrations']);
+const TransactionsPage = lazy(routeLoaders['/transactions']);
+const ApprovalsPage = lazy(routeLoaders['/approvals']);
+const AnalyticsPage = lazy(routeLoaders['/analytics']);
+const InsightsPage = lazy(routeLoaders['/insights']);
+const FinancePage = lazy(routeLoaders['/finance']);
+const TeamPage = lazy(routeLoaders['/team']);
+const SettingsPage = lazy(routeLoaders['/settings']);
 
 function getPendingTelegramToken() {
   const params = new URLSearchParams(window.location.search);
@@ -577,24 +578,44 @@ function App() {
 
   if(restoringSession)return <main role="status">Restoring your session...</main>;
   if (publicPageByPath[normalizedPathname]) {
-    return publicPageByPath[normalizedPathname];
+    return (
+      <Suspense fallback={<main role="status">Loading...</main>}>
+        {publicPageByPath[normalizedPathname]}
+      </Suspense>
+    );
   }
 
   if (normalizedPathname === '/invite') {
-    return <main className="auth-shell"><InvitationPage token={token} user={user}
-      onSuccess={result => { handleAuthSuccess(result); navigate('/dashboard', { replace: true }); }}
-      onSignOut={async() => { await handleLogout(); }} /></main>;
+    return (
+      <main className="auth-shell">
+        <Suspense fallback={<div className="card" role="status">Loading invitation...</div>}>
+          <InvitationPage token={token} user={user}
+            onSuccess={result => { handleAuthSuccess(result); navigate('/dashboard', { replace: true }); }}
+            onSignOut={async() => { await handleLogout(); }} />
+        </Suspense>
+      </main>
+    );
   }
 
   if (normalizedPathname === '/') {
-    return <LandingPage isAuthenticated={Boolean(token)} />;
+    return (
+      <Suspense fallback={<main role="status">Loading...</main>}>
+        <LandingPage isAuthenticated={Boolean(token)} />
+      </Suspense>
+    );
   }
 
   const authShellClass = 'auth-shell';
 
   if (normalizedPathname === '/login' || normalizedPathname === '/signup') {
     if (token) return <Navigate replace to="/dashboard" />;
-    return <main className={authShellClass}>{authContent}</main>;
+    return (
+      <main className={authShellClass}>
+        <Suspense fallback={<div className="card" role="status">Loading...</div>}>
+          {authContent}
+        </Suspense>
+      </main>
+    );
   }
 
   const renderAuthenticatedRoutes = () => (
@@ -695,12 +716,14 @@ function App() {
   );
 
   const renderUnauthenticatedRoutes = () => (
-    <Routes>
-      <Route path="/telegram-login" element={authContent} />
-      <Route path="/whatsapp-login" element={authContent} />
-      <Route path="/login" element={authContent} />
-      <Route path="*" element={<Navigate replace to="/" />} />
-    </Routes>
+    <Suspense fallback={<div className="card" role="status">Loading...</div>}>
+      <Routes>
+        <Route path="/telegram-login" element={authContent} />
+        <Route path="/whatsapp-login" element={authContent} />
+        <Route path="/login" element={authContent} />
+        <Route path="*" element={<Navigate replace to="/" />} />
+      </Routes>
+    </Suspense>
   );
 
   return (

@@ -284,17 +284,30 @@ async function listCategorySpendByRange(
   },
   client = pool
 ) {
+  const params = [organizationId];
+  const filters = [
+    'organization_id = $1',
+    "transaction_type IN ('expense', 'salary')"
+  ];
+
+  if (startDate !== null && startDate !== undefined) {
+    params.push(startDate);
+    filters.push(`transaction_date >= $${params.length}`);
+  }
+
+  if (endDate !== null && endDate !== undefined) {
+    params.push(endDate);
+    filters.push(`transaction_date < $${params.length}`);
+  }
+
   const { rows } = await client.query(
     `SELECT category,
             COALESCE(SUM(amount), 0) AS total
      FROM transactions
-     WHERE organization_id = $1
-       AND transaction_type IN ('expense', 'salary')
-       AND ($2::date IS NULL OR transaction_date >= $2)
-       AND ($3::date IS NULL OR transaction_date < $3)
+     WHERE ${filters.join(' AND ')}
      GROUP BY category
      ORDER BY total DESC, category ASC`,
-    [organizationId, startDate, endDate]
+    params
   );
 
   return rows.map((row) => ({

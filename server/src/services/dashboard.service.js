@@ -163,12 +163,14 @@ function toMonthKey(date) {
   return toDateString(date).slice(0, 7);
 }
 
+const MONTH_LABEL_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC'
+});
+
 function formatMonthLabel(monthKey) {
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC'
-  }).format(new Date(`${monthKey}-01T00:00:00.000Z`));
+  return MONTH_LABEL_FORMATTER.format(new Date(`${monthKey}-01T00:00:00.000Z`));
 }
 
 function resolveCategoryBreakdownRange({
@@ -443,11 +445,15 @@ async function getDashboardSnapshot({ organization, query }) {
     ? burnWindowStart
     : selectedRangeStart;
 
+  // When the category breakdown window is this_month, reuse its query for
+  // current-month spend instead of scanning the same range twice.
+  const reuseCategoryBreakdownForCurrentMonth = categoryWindow === 'this_month';
+
   const [
     financeSettings,
     budgets,
     monthlyOutflowTotals,
-    currentMonthSpendRows,
+    currentMonthSpendRowsRaw,
     categoryBreakdownRows,
     currentMonthRevenue,
     topVendors,
@@ -461,11 +467,13 @@ async function getDashboardSnapshot({ organization, query }) {
       startDate: toDateString(monthlyTotalsStart),
       endDate: toDateString(nextMonthStart)
     }),
-    dashboardRepository.listCurrentMonthCategorySpend({
-      organizationId,
-      currentMonthStart: toDateString(currentMonthStart),
-      nextMonthStart: toDateString(nextMonthStart)
-    }),
+    reuseCategoryBreakdownForCurrentMonth
+      ? Promise.resolve(null)
+      : dashboardRepository.listCurrentMonthCategorySpend({
+          organizationId,
+          currentMonthStart: toDateString(currentMonthStart),
+          nextMonthStart: toDateString(nextMonthStart)
+        }),
     dashboardRepository.listCategorySpendByRange({
       organizationId,
       startDate: categoryBreakdownRange.startDate,
@@ -489,6 +497,10 @@ async function getDashboardSnapshot({ organization, query }) {
     }),
     dashboardRepository.getEarliestTransactionDate({ organizationId })
   ]);
+
+  const currentMonthSpendRows = reuseCategoryBreakdownForCurrentMonth
+    ? categoryBreakdownRows
+    : currentMonthSpendRowsRaw;
 
   const normalizedOpeningCashEffectiveDate = normalizeDateOnly(financeSettings?.opening_cash_effective_date);
   const normalizedEarliestTransactionDate = normalizeDateOnly(earliestTransactionDate);
