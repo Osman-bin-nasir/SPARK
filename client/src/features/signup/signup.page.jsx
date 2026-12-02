@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { post } from '../../services/http';
 import { endpoints } from '../../services/endpoints';
 import AuthLayout from '../auth/auth-layout';
+import { isInputValidationError } from '../../lib/accessibility';
 
 function EyeIcon() {
   return (
@@ -28,7 +29,8 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
   const [workspaceName, setWorkspaceName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [validationError, setValidationError] = useState('');
+  const [requestError, setRequestError] = useState('');
   const createsWorkspace = !invitation && !telegramMode && !whatsappMode;
 
   const eyebrow = 'SPARK';
@@ -53,7 +55,8 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
   async function handleSubmit(event) {
     event.preventDefault();
     if (loading) return;
-    setError('');
+    setValidationError('');
+    setRequestError('');
     setLoading(true);
 
     try {
@@ -72,7 +75,11 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
       const result = await post(endpoints.register, payload);
       await onSuccess(result);
     } catch (err) {
-      setError(err.message);
+      if (isInputValidationError(err)) {
+        setValidationError(err.message);
+      } else {
+        setRequestError(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -81,7 +88,7 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
   return (
     <AuthLayout signup onSwitch={onSwitchToLogin}>
           <p className="auth-form-eyebrow">{eyebrow}</p>
-          <h2 className="auth-title" id="auth-title">{title}</h2>
+          <h1 className="auth-title" id="auth-title">{title}</h1>
           <p className="auth-subtitle">{subtitle}</p>
 
           {notice && (
@@ -90,12 +97,12 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
             </p>
           )}
 
-          <form className="auth-form" onSubmit={handleSubmit}>
+          <form className="auth-form" onSubmit={handleSubmit} aria-busy={loading}>
             {createsWorkspace && <div className="auth-field">
               <label className="auth-label" htmlFor="signup-workspace">Workspace name</label>
               <div className="auth-input-wrap"><input className="auth-input" id="signup-workspace" name="organization_name"
-                value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="Your company or team"
-                maxLength={120} required /></div>
+                value={workspaceName} onChange={event => { setWorkspaceName(event.target.value); if (validationError) setValidationError(''); }} placeholder="Your company or team"
+                maxLength={120} aria-invalid={Boolean(validationError)} aria-describedby={validationError ? 'signup-validation-error' : undefined} required /></div>
             </div>}
             <div className="auth-field">
               <label className="auth-label" htmlFor="signup-email">Work email</label>
@@ -107,11 +114,16 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
                   type="email"
                   value={email}
                   readOnly={Boolean(invitation)}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    if (validationError) setValidationError('');
+                  }}
                   placeholder="you@company.com"
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck="false"
+                  aria-invalid={Boolean(validationError)}
+                  aria-describedby={validationError ? 'signup-validation-error' : undefined}
                   required
                 />
               </div>
@@ -126,10 +138,15 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (validationError) setValidationError('');
+                  }}
                   placeholder="At least 8 characters"
                   autoComplete="new-password"
                   minLength={8}
+                  aria-invalid={Boolean(validationError)}
+                  aria-describedby={validationError ? 'signup-password-hint signup-validation-error' : 'signup-password-hint'}
                   required
                 />
                 <button
@@ -142,12 +159,18 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
                   {showPassword ? <EyeOffIcon /> : <EyeIcon />}
                 </button>
               </div>
-              <span className="auth-hint">Use 8 or more characters.</span>
+              <span id="signup-password-hint" className="auth-hint">Use 8 or more characters.</span>
             </div>
 
-            {error && (
+            {validationError && (
+              <p id="signup-validation-error" className="auth-message is-error" role="alert">
+                {validationError}
+              </p>
+            )}
+
+            {requestError && (
               <p className="auth-message is-error" role="alert">
-                {error}
+                {requestError}
               </p>
             )}
 

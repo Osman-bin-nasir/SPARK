@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { get, post, del, patch } from '../services/http';
 import { endpoints } from '../services/endpoints';
 import { pageCache } from '../services/page-cache';
+import { ExternalLinkCue } from '../components/ui/accessibility';
 
 const ROLES = ['member', 'admin', 'co-founder', 'founder'];
 const WHATSAPP_BOT_NUMBER = '14155238886';
@@ -42,10 +43,10 @@ function getWhatsappDisplayNumber(organization) {
 }
 
 const ROLE_COLORS = {
-  founder:      { bg: 'rgba(139, 92, 246, 0.12)', text: '#8b5cf6', border: 'rgba(139, 92, 246, 0.3)' },
-  'co-founder': { bg: 'rgba(168, 85, 247, 0.12)',  text: '#a855f7', border: 'rgba(168, 85, 247, 0.3)' },
-  admin:        { bg: 'rgba(59, 130, 246, 0.12)',  text: '#3b82f6', border: 'rgba(59, 130, 246, 0.3)' },
-  member:       { bg: 'rgba(100, 116, 139, 0.1)',   text: 'var(--text-secondary)', border: 'rgba(100,116,139,0.2)' },
+  founder:      { bg: 'rgba(109, 40, 217, 0.12)', text: 'var(--accent-purple)', border: 'rgba(109, 40, 217, 0.35)' },
+  'co-founder': { bg: 'rgba(109, 40, 217, 0.12)', text: 'var(--accent-purple)', border: 'rgba(109, 40, 217, 0.35)' },
+  admin:        { bg: 'var(--notice-bg)',          text: 'var(--notice-text)',  border: 'var(--notice-border)' },
+  member:       { bg: 'rgba(100, 116, 139, 0.1)',  text: 'var(--text-secondary)', border: 'var(--border-strong)' },
 };
 
 function RoleBadge({ role }) {
@@ -73,10 +74,10 @@ function getInitials(email = '') {
 }
 
 function Avatar({ email }) {
-  const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#0ea5e9', '#10b981'];
-  const idx = email.charCodeAt(0) % colors.length;
+  const colors = ['#4338ca', '#6d28d9', '#be185d', '#0369a1', '#15803d'];
+  const idx = (email.charCodeAt(0) || 0) % colors.length;
   return (
-    <div style={{
+    <div aria-hidden="true" style={{
       width: '36px',
       height: '36px',
       borderRadius: '50%',
@@ -261,7 +262,7 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 600, margin: '0 0 6px 0' }}>Team Management</h2>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 600, margin: '0 0 6px 0' }}>Team Management</h1>
           <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.9rem' }}>
             {orgInfo?.name || 'Your Organization'} · {members.length} {members.length === 1 ? 'member' : 'members'}
           </p>
@@ -273,34 +274,35 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
             rel="noreferrer"
             style={{
               display: 'inline-flex', alignItems: 'center', gap: '6px',
-              padding: '8px 16px', borderRadius: '6px', fontSize: '0.85rem', fontWeight: 500,
-              background: 'rgba(99,102,241,0.1)', color: '#6366f1', border: '1px solid rgba(99,102,241,0.3)',
+              padding: '8px 16px', borderRadius: '6px', fontSize: '0.85rem', fontWeight: 600,
+              background: 'var(--notice-bg)', color: 'var(--notice-text)', border: '1px solid var(--notice-border)',
               textDecoration: 'none',
             }}
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             Telegram Invite Link
+            <ExternalLinkCue />
           </a>
         )}
       </div>
 
       {/* Notices */}
       {notice && (
-        <div style={{ marginBottom: '20px', padding: '12px 16px', borderRadius: '8px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', color: '#10b981', fontSize: '0.875rem' }}>
+        <div role="status" aria-live="polite" style={{ marginBottom: '20px', padding: '12px 16px', borderRadius: '8px', background: 'var(--success-bg)', border: '1px solid var(--success-border)', color: 'var(--success-text)', fontSize: '0.875rem' }}>
           {notice}
         </div>
       )}
       {error && (
-        <div style={{ marginBottom: '20px', padding: '12px 16px', borderRadius: '8px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.25)', color: '#ef4444', fontSize: '0.875rem' }}>
+        <div role="alert" style={{ marginBottom: '20px', padding: '12px 16px', borderRadius: '8px', background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error-text)', fontSize: '0.875rem' }}>
           {error}
         </div>
       )}
 
       {/* Add Member Card — founder only */}
       {isFounder && (
-        <div className="premium-card" style={{ marginBottom: '24px' }}>
+        <section className="premium-card" aria-labelledby="team-invite-heading" style={{ marginBottom: '24px' }}>
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Invite New Member</h3>
+            <h2 id="team-invite-heading" className="premium-card-title">Invite New Member</h2>
           </div>
           <div style={{ padding: '22px 24px 24px' }}>
             <form onSubmit={handleAddMember} style={{ display: 'flex', gap: '12px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -317,6 +319,8 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
                   onChange={e => { setAddEmail(e.target.value); setAddError(''); }}
                   style={{ width: '100%' }}
                   disabled={adding}
+                  aria-invalid={Boolean(addError)}
+                  aria-describedby={addError ? 'invite-email-error' : undefined}
                   required
                 />
               </div>
@@ -350,7 +354,7 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
               </div>
             </form>
             {addError && (
-              <p style={{ marginTop: '10px', color: '#ef4444', fontSize: '0.85rem', margin: '10px 0 0' }}>{addError}</p>
+              <p id="invite-email-error" role="alert" style={{ color: 'var(--error-text)', fontSize: '0.85rem', margin: '10px 0 0' }}>{addError}</p>
             )}
             <p style={{ marginTop: '12px', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 0 }}>
               Invite by email, then share the link. New members create their account directly in this workspace. Links expire in 7 days; email is not sent automatically.
@@ -363,27 +367,35 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
               }}>Copy link</button>
             </div>}
             {invitationError && <p role="alert" style={{ color: 'var(--accent-red)', marginTop: '12px', fontSize: '.85rem' }}>{invitationError}</p>}
-            {invitations.length > 0 && <section aria-label="Pending invitations" style={{ marginTop: '22px' }}>
-              <h4 style={{ margin: '0 0 12px' }}>Pending invitations</h4>
+            {invitations.length > 0 && <section aria-labelledby="pending-invitations-heading" style={{ marginTop: '22px' }}>
+              <h3 id="pending-invitations-heading" style={{ margin: '0 0 12px', fontSize: '0.95rem' }}>Pending invitations</h3>
               {invitations.map(invitation => <div key={invitation.id} style={{ display: 'flex', gap: '12px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', padding: '10px 0', borderTop: '1px solid var(--border)' }}>
                 <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><strong>{invitation.email}</strong><div style={{ color: 'var(--text-secondary)', fontSize: '.8rem', marginTop: '4px' }}>{invitation.role} · Expires {formatDate(invitation.expires_at)}</div></div>
-                <button type="button" className="secondary-btn" disabled={Boolean(revokingInvite)} onClick={() => revokeInvitation(invitation.id)}>{revokingInvite === invitation.id ? 'Revoking…' : 'Revoke'}</button>
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  aria-label={`Revoke invitation for ${invitation.email}`}
+                  disabled={Boolean(revokingInvite)}
+                  onClick={() => revokeInvitation(invitation.id)}
+                >
+                  {revokingInvite === invitation.id ? 'Revoking…' : 'Revoke'}
+                </button>
               </div>)}
             </section>}
           </div>
-        </div>
+        </section>
       )}
 
       {/* Team Table */}
-      <div className="premium-card" style={{ padding: 0, overflow: 'hidden' }}>
+      <section className="premium-card" aria-labelledby="team-members-heading" style={{ padding: 0, overflow: 'hidden' }}>
         <div className="premium-card-header" style={{ padding: '18px 24px' }}>
-          <h3 className="premium-card-title">Members</h3>
+          <h2 id="team-members-heading" className="premium-card-title">Members</h2>
         </div>
 
         {loading ? (
-          <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+          <div role="status" aria-live="polite" style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)' }}>
             <div style={{ marginBottom: '12px' }}>
-              <svg style={{ animation: 'spin 1s linear infinite' }} width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+              <svg aria-hidden="true" focusable="false" style={{ animation: 'spin 1s linear infinite' }} width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
             </div>
             Loading team…
           </div>
@@ -392,64 +404,67 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
             No members found. Add your first team member above.
           </div>
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                {['Member', 'Role', 'Joined', isFounder ? 'Actions' : ''].filter(Boolean).map(h => (
-                  <th key={h} style={{ padding: '10px 24px', textAlign: 'left', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-muted)' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m, i) => {
-                const isMe = m.user_id === user?.id;
-                const isOtherFounder = m.role === 'founder' && !isMe;
-                const pendingRole = pendingRoles[m.user_id];
-                const roleChanged = pendingRole && pendingRole !== m.role;
-                const isDeleting = deleting === m.user_id;
-                const confirmingDelete = confirmDeleteId === m.user_id;
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <caption className="sr-only">Organization team members</caption>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                  {['Member', 'Role', 'Joined', isFounder ? 'Actions' : ''].filter(Boolean).map(h => (
+                    <th key={h} scope="col" style={{ padding: '10px 24px', textAlign: 'left', fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-muted)' }}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m, i) => {
+                  const isMe = m.user_id === user?.id;
+                  const isOtherFounder = m.role === 'founder' && !isMe;
+                  const pendingRole = pendingRoles[m.user_id];
+                  const roleChanged = pendingRole && pendingRole !== m.role;
+                  const isDeleting = deleting === m.user_id;
+                  const confirmingDelete = confirmDeleteId === m.user_id;
 
-                return (
-                  <tr key={m.user_id} style={{ borderBottom: i < members.length - 1 ? '1px solid var(--border)' : 'none', transition: 'background 0.15s' }}
-                    onMouseEnter={e => e.currentTarget.style.background = 'var(--panel-soft)'}
-                    onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                  >
-                    {/* Member Info */}
-                    <td style={{ padding: '14px 24px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <Avatar email={m.email} />
-                        <div>
-                          <div style={{ fontWeight: 500, fontSize: '0.9rem' }}>
-                            {m.email}
-                            {isMe && <span style={{ marginLeft: '8px', fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 400 }}>(you)</span>}
+                  return (
+                    <tr key={m.user_id} style={{ borderBottom: i < members.length - 1 ? '1px solid var(--border)' : 'none', transition: 'background 0.15s' }}
+                      onMouseEnter={e => e.currentTarget.style.background = 'var(--panel-soft)'}
+                      onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                    >
+                      {/* Member Info */}
+                      <td style={{ padding: '14px 24px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <Avatar email={m.email} />
+                          <div>
+                            <div style={{ fontWeight: 500, fontSize: '0.9rem' }}>
+                              {m.email}
+                              {isMe && <span style={{ marginLeft: '8px', fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 400 }}>(you)</span>}
+                            </div>
+                            {m.telegram_id && (
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <svg aria-hidden="true" focusable="false" width="12" height="12" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="12" fill="#2AABEE"/><path fill="#fff" d="M5.4 11.8l11.4-4.4c.5-.2.9.1.8.6l-1.9 9.1c-.1.5-.4.7-.8.4l-2.3-1.7-1.1 1.1c-.1.1-.3.2-.5.2l.2-2.4 4.3-3.9c.2-.2-.1-.3-.3-.1l-5.3 3.3-2.3-.7c-.5-.2-.5-.5.1-.7z"/></svg>
+                                Telegram Linked
+                              </div>
+                            )}
+                            {m.whatsapp_id && (
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <svg aria-hidden="true" focusable="false" width="12" height="12" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+                                WhatsApp Linked
+                              </div>
+                            )}
                           </div>
-                           {m.telegram_id && (
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="12" fill="#2AABEE"/><path fill="#fff" d="M5.4 11.8l11.4-4.4c.5-.2.9.1.8.6l-1.9 9.1c-.1.5-.4.7-.8.4l-2.3-1.7-1.1 1.1c-.1.1-.3.2-.5.2l.2-2.4 4.3-3.9c.2-.2-.1-.3-.3-.1l-5.3 3.3-2.3-.7c-.5-.2-.5-.5.1-.7z"/></svg>
-                              Telegram Linked
-                            </div>
-                          )}
-                          {m.whatsapp_id && (
-                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
-                              WhatsApp Linked
-                            </div>
-                          )}
                         </div>
-                      </div>
-                    </td>
+                      </td>
 
-                    {/* Role */}
-                    <td style={{ padding: '14px 24px' }}>
-                      {isFounder && !isMe && !isOtherFounder ? (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          {<select
+                      {/* Role */}
+                      <td style={{ padding: '14px 24px' }}>
+                        {isFounder && !isMe && !isOtherFounder ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <select
+                              aria-label={`Role for ${m.email}`}
                               className="premium-input"
                               value={pendingRole || m.role}
-                              onChange={e => setPendingRoles(prev => ({...prev,[m.user_id]:e.target.value}))}
-                              style={{ padding: '6px 10px', fontSize: '0.83rem', minWidth: '110px', height: '34px' }}
+                              onChange={e => setPendingRoles(prev => ({ ...prev, [m.user_id]: e.target.value }))}
+                              style={{ padding: '6px 10px', fontSize: '0.83rem', minWidth: '110px', height: '36px' }}
                               disabled={savingRole === m.user_id}
                             >
                               {ROLES.filter(r => r !== 'founder' || myRole === 'founder').map(r => (
@@ -462,85 +477,94 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
                                   {m.role}
                                 </option>
                               )}
-                            </select>}
-                          {roleChanged && (
-                            <button
-                              onClick={() => handleUpdateRole(m.user_id)}
-                              disabled={savingRole === m.user_id}
-                              style={{ padding: '6px 12px', fontSize: '0.8rem', background: '#6366f1', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', opacity: savingRole === m.user_id ? 0.7 : 1 }}
-                            >
-                              {savingRole === m.user_id ? '…' : 'Save'}
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <RoleBadge role={m.role} />
-                      )}
-                    </td>
-
-                    {/* Joined */}
-                    <td style={{ padding: '14px 24px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                      {formatDate(m.joined_at)}
-                    </td>
-
-                    {/* Actions (founder only) */}
-                    {isFounder && (
-                      <td style={{ padding: '14px 24px' }}>
-                        {!isMe && !isOtherFounder && (
-                          confirmingDelete ? (
-                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Remove?</span>
+                            </select>
+                            {roleChanged && (
                               <button
-                                onClick={() => handleRemoveMember(m.user_id, m.email)}
-                                disabled={isDeleting}
-                                style={{ padding: '5px 12px', fontSize: '0.8rem', background: 'rgba(239,68,68,0.1)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '6px', cursor: 'pointer' }}
+                                type="button"
+                                aria-label={`Save role for ${m.email}`}
+                                onClick={() => handleUpdateRole(m.user_id, m.email)}
+                                disabled={savingRole === m.user_id}
+                                style={{ height: '36px', padding: '0 12px', fontSize: '0.8rem', background: 'var(--btn-primary-bg)', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', opacity: savingRole === m.user_id ? 0.7 : 1 }}
                               >
-                                {isDeleting ? '…' : 'Confirm'}
+                                {savingRole === m.user_id ? '…' : 'Save'}
                               </button>
-                              <button
-                                onClick={() => setConfirmDeleteId('')}
-                                style={{ padding: '5px 12px', fontSize: '0.8rem', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border)', borderRadius: '6px', cursor: 'pointer' }}
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              onClick={() => setConfirmDeleteId(m.user_id)}
-                              style={{ padding: '5px 14px', fontSize: '0.8rem', background: 'transparent', color: '#ef4444', border: '1px solid rgba(239,68,68,0.25)', borderRadius: '6px', cursor: 'pointer' }}
-                            >
-                              Remove
-                            </button>
-                          )
+                            )}
+                          </div>
+                        ) : (
+                          <RoleBadge role={m.role} />
                         )}
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+
+                      {/* Joined */}
+                      <td style={{ padding: '14px 24px', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                        {formatDate(m.joined_at)}
+                      </td>
+
+                      {/* Actions (founder only) */}
+                      {isFounder && (
+                        <td style={{ padding: '14px 24px' }}>
+                          {!isMe && !isOtherFounder && (
+                            confirmingDelete ? (
+                              <div role="group" aria-label={`Confirm removing ${m.email}`} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Remove?</span>
+                                <button
+                                  type="button"
+                                  aria-label={`Confirm removing ${m.email}`}
+                                  onClick={() => handleRemoveMember(m.user_id, m.email)}
+                                  disabled={isDeleting}
+                                  style={{ height: '34px', padding: '0 12px', fontSize: '0.8rem', background: 'var(--error-bg)', color: 'var(--error-text)', border: '1px solid var(--error-border)', borderRadius: '6px', cursor: 'pointer' }}
+                                >
+                                  {isDeleting ? '…' : 'Confirm'}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Cancel removing ${m.email}`}
+                                  onClick={() => setConfirmDeleteId('')}
+                                  style={{ height: '34px', padding: '0 12px', fontSize: '0.8rem', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border-strong)', borderRadius: '6px', cursor: 'pointer' }}
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${m.email} from team`}
+                                onClick={() => setConfirmDeleteId(m.user_id)}
+                                style={{ height: '34px', padding: '0 14px', fontSize: '0.8rem', background: 'transparent', color: 'var(--error-text)', border: '1px solid var(--error-border)', borderRadius: '6px', cursor: 'pointer' }}
+                              >
+                                Remove
+                              </button>
+                            )
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </section>
 
       {/* Invite Links — single combined card */}
       {isFounder && (orgInfo?.join_link || orgInfo?.whatsapp_join_link || orgInfo?.join_code) && (
-        <div className="premium-card" style={{ marginTop: '24px' }}>
+        <section className="premium-card" aria-labelledby="team-invite-links-heading" style={{ marginTop: '24px' }}>
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Invite Links</h3>
+            <h2 id="team-invite-links-heading" className="premium-card-title">Invite Links</h2>
           </div>
 
           <div style={{ padding: '20px 22px 24px', display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '24px' }}>
 
             {/* Telegram row */}
             {orgInfo?.join_link && (
-              <div style={{ flex: '1 1 300px', minWidth: '280px' }}>
+              <div style={{ flex: '1 1 300px', minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
+                  <svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ flexShrink: 0 }}>
                     <circle cx="12" cy="12" r="12" fill="#2AABEE"/>
                     <path fill="#fff" d="M5.4 11.8l11.4-4.4c.5-.2.9.1.8.6l-1.9 9.1c-.1.5-.4.7-.8.4l-2.3-1.7-1.1 1.1c-.1.1-.3.2-.5.2l.2-2.4 4.3-3.9c.2-.2-.1-.3-.3-.1l-5.3 3.3-2.3-.7c-.5-.2-.5-.5.1-.7z"/>
                   </svg>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}>Telegram</span>
+                  <h3 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 600, color: 'var(--text)' }}>Telegram</h3>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                   <a
@@ -554,8 +578,8 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
                       padding: '10px 18px',
                       borderRadius: '8px',
                       background: 'var(--panel-soft)',
-                      border: '1px solid var(--border)',
-                      color: '#2AABEE',
+                      border: '1px solid var(--border-strong)',
+                      color: 'var(--accent-telegram)',
                       textDecoration: 'none',
                       fontFamily: 'monospace',
                       fontSize: '0.9rem',
@@ -564,10 +588,12 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
                     }}
                   >
                     {orgInfo.join_link}
+                    <ExternalLinkCue />
                   </a>
                   <button
+                    type="button"
                     onClick={() => navigator.clipboard.writeText(orgInfo.join_link).then(() => setNotice('Telegram join link copied!'))}
-                    style={{ padding: '10px 18px', fontSize: '0.85rem', background: 'transparent', border: '1px solid var(--border)', borderRadius: '8px', cursor: 'pointer', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}
+                    style={{ height: '42px', padding: '0 18px', fontSize: '0.85rem', background: 'transparent', border: '1px solid var(--border-strong)', borderRadius: '8px', cursor: 'pointer', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}
                   >
                     Copy Link
                   </button>
@@ -577,21 +603,21 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
 
             {/* WhatsApp row */}
             {(orgInfo?.whatsapp_join_link || orgInfo?.join_code) && (
-              <div style={{ flex: '1 1 300px', minWidth: '280px' }}>
+              <div style={{ flex: '1 1 300px', minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                  <svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#25D366" style={{ flexShrink: 0 }}>
+                  <svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="#25D366" style={{ flexShrink: 0 }}>
                     <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
                   </svg>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text)' }}>WhatsApp</span>
+                  <h3 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 600, color: 'var(--text)' }}>WhatsApp</h3>
                 </div>
                 <div style={{ marginBottom: '12px', color: 'var(--text-secondary)', fontSize: '0.85rem', lineHeight: 1.65 }}>
                   <strong style={{ color: 'var(--text)' }}>WhatsApp setup takes two messages to {getWhatsappDisplayNumber(orgInfo)}:</strong>
                   <ol style={{ margin: '8px 0 0', paddingLeft: '20px' }}>
                     <li>
-                      Send <code style={{ color: '#25D366', fontWeight: 700 }}>{WHATSAPP_SANDBOX_JOIN_MESSAGE}</code> to connect to the Twilio sandbox.
+                      Send <code style={{ color: 'var(--accent-whatsapp)', fontWeight: 700 }}>{WHATSAPP_SANDBOX_JOIN_MESSAGE}</code> to connect to the Twilio sandbox.
                     </li>
                     <li>
-                      After Twilio confirms, send <code style={{ color: '#25D366', fontWeight: 700 }}>{orgInfo.whatsapp_join_message || getWhatsappJoinMessage(orgInfo.join_code)}</code> to join this SPARK workspace.
+                      After Twilio confirms, send <code style={{ color: 'var(--accent-whatsapp)', fontWeight: 700 }}>{orgInfo.whatsapp_join_message || getWhatsappJoinMessage(orgInfo.join_code)}</code> to join this SPARK workspace.
                     </li>
                   </ol>
                 </div>
@@ -605,8 +631,8 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
                       alignItems: 'center',
                       padding: '10px 18px',
                       borderRadius: '8px',
-                      background: '#25D366',
-                      border: '1px solid #25D366',
+                      background: 'var(--btn-success-bg)',
+                      border: '1px solid var(--btn-success-bg)',
                       color: '#fff',
                       textDecoration: 'none',
                       fontSize: '0.9rem',
@@ -614,6 +640,7 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
                     }}
                   >
                     1. Connect to Twilio
+                    <ExternalLinkCue />
                   </a>
                   <a
                     href={getWhatsappAppJoinLink(orgInfo)}
@@ -625,21 +652,23 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
                       padding: '10px 18px',
                       borderRadius: '8px',
                       background: 'var(--panel-soft)',
-                      border: '1px solid #25D366',
-                      color: '#25D366',
+                      border: '1px solid var(--success-border)',
+                      color: 'var(--accent-whatsapp)',
                       textDecoration: 'none',
                       fontSize: '0.9rem',
                       fontWeight: 700,
                     }}
                   >
                     2. Join SPARK workspace
+                    <ExternalLinkCue />
                   </a>
                   <button
+                    type="button"
                     onClick={() => {
                       const message = orgInfo.whatsapp_join_message || getWhatsappJoinMessage(orgInfo.join_code);
                       navigator.clipboard.writeText(message).then(() => setNotice('SPARK join message copied!'));
                     }}
-                    style={{ padding: '10px 18px', fontSize: '0.85rem', background: 'transparent', border: '1px solid var(--border)', borderRadius: '8px', cursor: 'pointer', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}
+                    style={{ height: '42px', padding: '0 18px', fontSize: '0.85rem', background: 'transparent', border: '1px solid var(--border-strong)', borderRadius: '8px', cursor: 'pointer', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}
                   >
                     Copy SPARK Message
                   </button>
@@ -648,13 +677,13 @@ export default function TeamPage({ activeOrganizationId, token, user }) {
             )}
 
           </div>
-        </div>
+        </section>
       )}
 
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }
-        .premium-input { background: var(--panel-soft); border: 1px solid var(--border); border-radius: 6px; padding: 9px 12px; color: var(--text); font-size: 0.875rem; outline: none; transition: border-color 0.2s; }
-        .premium-input:focus { border-color: #6366f1; }
+        .premium-input { background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 6px; padding: 9px 12px; color: var(--text); font-size: 0.875rem; transition: border-color 0.2s; }
+        .premium-input:focus { border-color: var(--focus-ring); }
       `}</style>
     </div>
   );

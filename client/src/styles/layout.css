@@ -40,10 +40,20 @@
   flex: 1;
 }
 
+.sidebar-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .sidebar-link {
   display: flex;
   align-items: center;
   padding: 10px 16px;
+  min-height: 40px;
   color: var(--text-secondary);
   text-decoration: none;
   border-radius: 6px;
@@ -54,14 +64,20 @@
 }
 
 .sidebar-link:hover {
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: rgba(148, 163, 184, 0.12);
   color: var(--text-primary);
 }
 
 .sidebar-link.is-active {
-  background-color: rgba(59, 130, 246, 0.08);
+  background-color: rgba(59, 130, 246, 0.12);
   color: var(--accent-blue);
   border-left: 3px solid var(--accent-blue);
+}
+
+.sidebar-link:focus-visible,
+.icon-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .app-main {
@@ -105,8 +121,9 @@
 }
 
 .topbar-search:focus-within {
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.4);
-  border-color: var(--accent-blue);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-color: var(--focus-ring);
 }
 
 .topbar-search input {
@@ -121,7 +138,9 @@
   box-shadow: none;
 }
 
-.topbar-search input:focus {
+.topbar-search input:focus,
+.topbar-search input:focus-visible {
+  outline: none;
   box-shadow: none;
   border: none;
 }

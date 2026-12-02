@@ -25,12 +25,12 @@ function SummaryStat({ label, value, tone = 'default' }) {
   );
 }
 
-function SettingRow({ title, description, children }) {
+function SettingRow({ title, titleId, description, descriptionId, children }) {
   return (
     <div className="settings-row">
       <div>
-        <h4 className="settings-row-title">{title}</h4>
-        <p className="settings-row-description">{description}</p>
+        <h3 id={titleId} className="settings-row-title">{title}</h3>
+        <p id={descriptionId} className="settings-row-description">{description}</p>
       </div>
       <div className="settings-row-control">
         {children}
@@ -43,6 +43,7 @@ function ThemeButton({ active, label, onClick }) {
   return (
     <button
       type="button"
+      aria-pressed={active}
       className={`settings-choice-btn ${active ? 'is-active' : ''}`}
       onClick={onClick}
     >
@@ -258,8 +259,8 @@ export default function SettingsPage({
             font-weight: 600;
           }
           .settings-choice-btn.is-active {
-            background: var(--accent-blue);
-            border-color: var(--accent-blue);
+            background: var(--btn-primary-bg);
+            border-color: var(--btn-primary-bg);
             color: #ffffff;
           }
           .settings-panel-note {
@@ -344,9 +345,9 @@ export default function SettingsPage({
       </style>
 
       <div className="settings-grid">
-        <div className="premium-card settings-card settings-card--hero">
+        <section className="premium-card settings-card settings-card--hero" aria-labelledby="settings-page-title">
           <p className="settings-hero-eyebrow">Dynamic Workspace Settings</p>
-          <h2 className="settings-hero-title">Preferences update instantly across your workspace.</h2>
+          <h1 id="settings-page-title" className="settings-hero-title">Preferences update instantly across your workspace.</h1>
           <p className="settings-hero-copy">
             This page is now tied to live app state. As you change theme, density, layout behavior, alerts, and transaction defaults, SPARK saves the preference for your account and reflects it immediately.
           </p>
@@ -356,14 +357,14 @@ export default function SettingsPage({
             <SummaryStat label="Theme & Density" value={`${formatRole(userSettings?.theme_mode)} · ${formatRole(userSettings?.interface_density)}`} />
             <SummaryStat label="Alerts Enabled" value={`${enabledAlerts}/3 active`} />
           </div>
-          <p className="settings-autosave">
+          <p className="settings-autosave" role="status" aria-live="polite">
             Saved automatically. Last updated at {lastUpdatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}.
           </p>
-        </div>
+        </section>
 
-        <div className="premium-card settings-card settings-card--half">
+        <section className="premium-card settings-card settings-card--half" aria-labelledby="settings-profile-heading">
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Profile & Workspace</h3>
+            <h2 id="settings-profile-heading" className="premium-card-title">Profile &amp; Workspace</h2>
           </div>
           <div className="settings-card-body settings-stack">
             <div className="settings-fields">
@@ -373,10 +374,11 @@ export default function SettingsPage({
                   id="display-name"
                   className="settings-input"
                   type="text"
+                  aria-describedby="display-name-help"
                   value={userSettings?.display_name || ''}
                   onChange={(event) => handleSettingChange('display_name', event.target.value)}
                 />
-                <p className="settings-help">Shown as your personal workspace label on this device.</p>
+                <p id="display-name-help" className="settings-help">Shown as your personal workspace label on this device.</p>
               </div>
 
               <div className="settings-field">
@@ -384,6 +386,7 @@ export default function SettingsPage({
                 <select
                   id="active-organization"
                   className="settings-select"
+                  aria-describedby="active-organization-help"
                   value={activeOrganizationId || ''}
                   onChange={(event) => onSelectOrganization && onSelectOrganization(event.target.value)}
                 >
@@ -393,7 +396,7 @@ export default function SettingsPage({
                     </option>
                   ))}
                 </select>
-                <p className="settings-help">Changing this switches org-scoped pages and data immediately.</p>
+                <p id="active-organization-help" className="settings-help">Changing this switches org-scoped pages and data immediately.</p>
               </div>
 
               <div className="settings-field">
@@ -425,18 +428,20 @@ export default function SettingsPage({
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="premium-card settings-card settings-card--half">
+        <section className="premium-card settings-card settings-card--half" aria-labelledby="settings-interface-heading">
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Interface & Live Behavior</h3>
+            <h2 id="settings-interface-heading" className="premium-card-title">Interface &amp; Live Behavior</h2>
           </div>
           <div className="settings-card-body">
             <SettingRow
               title="Theme Mode"
+              titleId="setting-theme-mode-title"
               description="Switch between light and dark instantly. The app shell updates as soon as you choose."
+              descriptionId="setting-theme-mode-desc"
             >
-              <div className="settings-choice-group">
+              <div className="settings-choice-group" role="group" aria-labelledby="setting-theme-mode-title" aria-describedby="setting-theme-mode-desc">
                 <ThemeButton
                   active={userSettings?.theme_mode === 'light'}
                   label="Light"
@@ -452,9 +457,14 @@ export default function SettingsPage({
 
             <SettingRow
               title="Interface Density"
+              titleId="setting-density-title"
               description="Compact mode tightens the sidebar, top bar, and content spacing in real time."
+              descriptionId="setting-density-desc"
             >
               <select
+                id="interface-density"
+                aria-labelledby="setting-density-title"
+                aria-describedby="setting-density-desc"
                 className="settings-select"
                 value={userSettings?.interface_density || 'comfortable'}
                 onChange={(event) => handleSettingChange('interface_density', event.target.value)}
@@ -466,9 +476,14 @@ export default function SettingsPage({
 
             <SettingRow
               title="Content Width"
+              titleId="setting-width-title"
               description="Widen the workspace canvas for dense dashboards and large tables."
+              descriptionId="setting-width-desc"
             >
               <select
+                id="content-width"
+                aria-labelledby="setting-width-title"
+                aria-describedby="setting-width-desc"
                 className="settings-select"
                 value={userSettings?.content_width || 'standard'}
                 onChange={(event) => handleSettingChange('content_width', event.target.value)}
@@ -480,86 +495,111 @@ export default function SettingsPage({
 
             <SettingRow
               title="Top Bar Search"
+              titleId="setting-topbar-search-title"
               description="Show or hide the search input in the global app shell immediately."
+              descriptionId="setting-topbar-search-desc"
             >
               <label className="toggle-switch">
                 <input
                   type="checkbox"
+                  role="switch"
+                  aria-labelledby="setting-topbar-search-title"
+                  aria-describedby="setting-topbar-search-desc"
                   checked={Boolean(userSettings?.show_topbar_search)}
                   onChange={(event) => handleSettingChange('show_topbar_search', event.target.checked)}
                 />
-                <span className="slider"></span>
+                <span className="slider" aria-hidden="true"></span>
               </label>
             </SettingRow>
 
             <SettingRow
               title="Reduce Motion"
+              titleId="setting-reduce-motion-title"
               description="Minimize interface transitions and animations for a calmer experience."
+              descriptionId="setting-reduce-motion-desc"
             >
               <label className="toggle-switch">
                 <input
                   type="checkbox"
+                  role="switch"
+                  aria-labelledby="setting-reduce-motion-title"
+                  aria-describedby="setting-reduce-motion-desc"
                   checked={Boolean(userSettings?.reduce_motion)}
                   onChange={(event) => handleSettingChange('reduce_motion', event.target.checked)}
                 />
-                <span className="slider"></span>
+                <span className="slider" aria-hidden="true"></span>
               </label>
             </SettingRow>
           </div>
-        </div>
+        </section>
 
-        <div className="premium-card settings-card settings-card--half">
+        <section className="premium-card settings-card settings-card--half" aria-labelledby="settings-alerts-heading">
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Alerts & Preferences</h3>
+            <h2 id="settings-alerts-heading" className="premium-card-title">Alerts &amp; Preferences</h2>
           </div>
           <div className="settings-card-body">
             <SettingRow
               title="Email Notifications"
+              titleId="setting-email-alerts-title"
               description="Receive daily account activity summaries."
+              descriptionId="setting-email-alerts-desc"
             >
               <label className="toggle-switch">
                 <input
                   type="checkbox"
+                  role="switch"
+                  aria-labelledby="setting-email-alerts-title"
+                  aria-describedby="setting-email-alerts-desc"
                   checked={Boolean(userSettings?.email_notifications)}
                   onChange={(event) => handleSettingChange('email_notifications', event.target.checked)}
                 />
-                <span className="slider"></span>
+                <span className="slider" aria-hidden="true"></span>
               </label>
             </SettingRow>
 
             <SettingRow
               title="Unusual Spend Alerts"
+              titleId="setting-spend-alerts-title"
               description="Get alerted when transaction activity breaks from normal patterns."
+              descriptionId="setting-spend-alerts-desc"
             >
               <label className="toggle-switch">
                 <input
                   type="checkbox"
+                  role="switch"
+                  aria-labelledby="setting-spend-alerts-title"
+                  aria-describedby="setting-spend-alerts-desc"
                   checked={Boolean(userSettings?.unusual_spend_alerts)}
                   onChange={(event) => handleSettingChange('unusual_spend_alerts', event.target.checked)}
                 />
-                <span className="slider"></span>
+                <span className="slider" aria-hidden="true"></span>
               </label>
             </SettingRow>
 
             <SettingRow
               title="Month-Close Reminders"
+              titleId="setting-month-close-title"
               description="Enable reminders when it is time to review and close out the period."
+              descriptionId="setting-month-close-desc"
             >
               <label className="toggle-switch">
                 <input
                   type="checkbox"
+                  role="switch"
+                  aria-labelledby="setting-month-close-title"
+                  aria-describedby="setting-month-close-desc"
                   checked={Boolean(userSettings?.monthly_close_reminders)}
                   onChange={(event) => handleSettingChange('monthly_close_reminders', event.target.checked)}
                 />
-                <span className="slider"></span>
+                <span className="slider" aria-hidden="true"></span>
               </label>
             </SettingRow>
           </div>
-        </div>
+        </section>
 
-        <div className="premium-card settings-card settings-card--half">
+        <section className="premium-card settings-card settings-card--half" aria-labelledby="settings-transactions-heading">
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Transaction View Defaults</h3>
+            <h2 id="settings-transactions-heading" className="premium-card-title">Transaction View Defaults</h2>
           </div>
           <div className="settings-card-body settings-fields">
             <div className="settings-field">
@@ -567,6 +607,7 @@ export default function SettingsPage({
               <select
                 id="sheet-range"
                 className="settings-select"
+                aria-describedby="sheet-range-help"
                 value={userSettings?.default_google_sheet_range || '1m'}
                 onChange={(event) => handleSettingChange('default_google_sheet_range', event.target.value)}
               >
@@ -576,7 +617,7 @@ export default function SettingsPage({
                   </option>
                 ))}
               </select>
-              <p className="settings-help">Used as the default range on the Transactions page for Google Sheets sync.</p>
+              <p id="sheet-range-help" className="settings-help">Used as the default range on the Transactions page for Google Sheets sync.</p>
             </div>
 
             <div className="settings-field">
@@ -584,6 +625,7 @@ export default function SettingsPage({
               <select
                 id="page-size"
                 className="settings-select"
+                aria-describedby="page-size-help"
                 value={userSettings?.transactions_page_size || 50}
                 onChange={(event) => handleSettingChange('transactions_page_size', Number(event.target.value))}
               >
@@ -593,7 +635,7 @@ export default function SettingsPage({
                   </option>
                 ))}
               </select>
-              <p className="settings-help">Applies to transaction list pagination the next time the page renders.</p>
+              <p id="page-size-help" className="settings-help">Applies to transaction list pagination the next time the page renders.</p>
             </div>
 
             <div className="settings-field settings-field--span-2">
@@ -602,11 +644,11 @@ export default function SettingsPage({
               </p>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="premium-card settings-card settings-card--full">
+        <section className="premium-card settings-card settings-card--full" aria-labelledby="settings-session-heading">
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Live Session Snapshot</h3>
+            <h2 id="settings-session-heading" className="premium-card-title">Live Session Snapshot</h2>
           </div>
           <div className="settings-card-body settings-live-list">
             <div className="settings-live-item">
@@ -632,23 +674,28 @@ export default function SettingsPage({
               </span>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="premium-card settings-card settings-card--full">
+        <section className="premium-card settings-card settings-card--full" aria-labelledby="settings-danger-heading">
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Security & Danger Zone</h3>
+            <h2 id="settings-danger-heading" className="premium-card-title">Security &amp; Danger Zone</h2>
           </div>
           <div className="settings-card-body">
-            <p className="settings-panel-note">
+            <p id="delete-account-note" className="settings-panel-note">
               Account deletion is still gated behind a server-side flow. For now this panel stays informational, while the rest of the page updates in real time and saves your preferences immediately.
             </p>
             <div style={{ marginTop: '18px' }}>
-              <button type="button" className="settings-danger-btn">
+              <button
+                type="button"
+                className="settings-danger-btn"
+                disabled
+                aria-describedby="delete-account-note"
+              >
                 Delete Account
               </button>
             </div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
