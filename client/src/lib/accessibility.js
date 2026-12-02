@@ -216,6 +216,11 @@ export function meetsWcagAA(foregroundHex, backgroundHex, { largeText = false } 
   return getContrastRatio(foregroundHex, backgroundHex) >= threshold;
 }
 
+export function isInputValidationError(error) {
+  const statusCode = Number(error?.statusCode);
+  return statusCode === 400 || statusCode === 401 || statusCode === 409 || statusCode === 422;
+}
+
 export function focusElementById(elementId) {
   if (typeof document === 'undefined' || !elementId) {
     return false;

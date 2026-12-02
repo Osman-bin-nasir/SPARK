@@ -428,6 +428,7 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
         id={`insights-tabpanel-${activeTab}`}
         role="tabpanel"
         aria-labelledby={`insights-tab-${activeTab}`}
+        tabIndex={0}
       >
         {loadingInsights ? (
           <div role="status" aria-live="polite" style={{ padding: '64px', textAlign: 'center', color: 'var(--text-secondary)' }}>

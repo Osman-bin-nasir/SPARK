@@ -149,7 +149,7 @@ function AnalyticsContent({ activeOrganizationId, token, timeframe, setTimeframe
               rows={trendRows}
             >
               <ResponsiveContainer>
-                <AreaChart data={data.monthly_breakdown || []}>
+                <AreaChart data={data.monthly_breakdown || []} accessibilityLayer={false} tabIndex={-1}>
                   <defs>
                     <linearGradient id="colorGradient" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="var(--accent-blue)" stopOpacity={0.3} />
@@ -182,7 +182,7 @@ function AnalyticsContent({ activeOrganizationId, token, timeframe, setTimeframe
               rows={categoryRows}
             >
               <ResponsiveContainer>
-                <BarChart data={data.category_breakdown || []} layout="vertical" margin={{ left: 20 }}>
+                <BarChart data={data.category_breakdown || []} layout="vertical" margin={{ left: 20 }} accessibilityLayer={false} tabIndex={-1}>
                   <XAxis type="number" hide />
                   <YAxis dataKey="category" type="category" stroke="var(--text-secondary)" fontSize={12} tickLine={false} axisLine={false} />
                   <RechartsTooltip

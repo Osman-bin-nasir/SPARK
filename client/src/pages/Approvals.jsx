@@ -157,8 +157,15 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
     }));
   };
 
+  const submittingActionRef = useRef('');
+  useEffect(() => {
+    submittingActionRef.current = submittingAction;
+  }, [submittingAction]);
+
   useEffect(() => deferEffect(() => {
-    setToast(null);
+    if (submittingActionRef.current !== 'remove_duplicate') {
+      setToast(null);
+    }
   }), [tx]);
 
   useEffect(() => deferEffect(() => {
@@ -374,7 +381,6 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
 
     setSubmittingAction('remove_duplicate');
     setFeedback({ tone: 'muted', text: '' });
-    setToast(null);
 
     try {
       await del(`${endpoints.transactions}/${tx.id}`, authHeaders);
@@ -394,6 +400,7 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
       setFeedback({ tone: 'error', text: error.message || 'Failed to remove duplicate transaction.' });
     } finally {
       setSubmittingAction('');
+      setToast(null);
     }
   };
 
@@ -442,6 +449,10 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
 
   const confidencePercent = Number(confidence * 100).toFixed(0);
   const hasValidationError = feedback.tone === 'error';
+  const vendorInvalid = hasValidationError && !form.vendor.trim();
+  const dateInvalid = hasValidationError && (!form.transaction_date || Number.isNaN(Date.parse(form.transaction_date)));
+  const amountInvalid = hasValidationError && (!Number.isFinite(Number(form.amount)) || Number(form.amount) <= 0);
+  const categoryInvalid = hasValidationError && !form.category.trim();
 
   return (
     <div className="premium-page-container" style={{ padding: '0', display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -623,7 +634,8 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
                   id="approval-vendor"
                   type="text"
                   value={form.vendor}
-                  aria-invalid={hasValidationError && !form.vendor.trim()}
+                  aria-invalid={vendorInvalid}
+                  aria-describedby={vendorInvalid ? 'approval-feedback' : undefined}
                   onChange={(event) => updateFormField('vendor', event.target.value)}
                 />
               </div>
@@ -633,7 +645,8 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
                   id="approval-date"
                   type="date"
                   value={form.transaction_date}
-                  aria-invalid={hasValidationError && (!form.transaction_date || Number.isNaN(Date.parse(form.transaction_date)))}
+                  aria-invalid={dateInvalid}
+                  aria-describedby={dateInvalid ? 'approval-feedback' : undefined}
                   onChange={(event) => updateFormField('transaction_date', event.target.value)}
                 />
               </div>
@@ -645,7 +658,8 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
                   min="0"
                   step="0.01"
                   value={form.amount}
-                  aria-invalid={hasValidationError && (!Number.isFinite(Number(form.amount)) || Number(form.amount) <= 0)}
+                  aria-invalid={amountInvalid}
+                  aria-describedby={amountInvalid ? 'approval-feedback' : undefined}
                   onChange={(event) => updateFormField('amount', event.target.value)}
                 />
               </div>
@@ -655,7 +669,8 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
                   id="approval-category"
                   type="text"
                   value={form.category}
-                  aria-invalid={hasValidationError && !form.category.trim()}
+                  aria-invalid={categoryInvalid}
+                  aria-describedby={categoryInvalid ? 'approval-feedback' : undefined}
                   onChange={(event) => updateFormField('category', event.target.value)}
                 />
               </div>
@@ -691,6 +706,7 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
 
             {feedback.text ? (
               <div
+                id="approval-feedback"
                 className={`feedback-banner ${feedback.tone}`}
                 role={feedback.tone === 'error' ? 'alert' : 'status'}
                 aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'}
@@ -701,7 +717,13 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
 
             {activeTransaction.duplicate_score > 0.8 ? (
               <div className="duplicate-actions">
-                <button type="button" className="btn-danger" disabled={submittingAction !== '' || !canReview} onClick={confirmRemoveDuplicate}>
+                <button
+                  key={activeTransaction.id}
+                  type="button"
+                  className="btn-danger"
+                  disabled={submittingAction !== '' || !canReview}
+                  onClick={confirmRemoveDuplicate}
+                >
                   Remove Duplicate
                 </button>
               </div>

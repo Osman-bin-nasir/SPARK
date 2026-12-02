@@ -585,8 +585,10 @@ function App() {
     return (
       <>
         {announcer}
-        <main id="main-content" tabIndex={-1} className="app" role="status" aria-live="polite">
-          Restoring your session...
+        <main className="app" data-route-fallback="true">
+          <div className="card" role="status" aria-live="polite">
+            Restoring your session...
+          </div>
         </main>
       </>
     );
@@ -596,7 +598,7 @@ function App() {
     return (
       <>
         {announcer}
-        <Suspense fallback={<main id="main-content" tabIndex={-1} role="status" aria-live="polite">Loading...</main>}>
+        <Suspense fallback={<main className="app" data-route-fallback="true"><div className="card" role="status" aria-live="polite">Loading...</div></main>}>
           {publicPageByPath[normalizedPathname]}
         </Suspense>
       </>
@@ -608,7 +610,7 @@ function App() {
       <>
         {announcer}
         <div className="auth-shell">
-          <Suspense fallback={<main id="main-content" tabIndex={-1} className="app"><div className="card" role="status" aria-live="polite">Loading invitation...</div></main>}>
+          <Suspense fallback={<main className="app" data-route-fallback="true"><div className="card" role="status" aria-live="polite">Loading invitation...</div></main>}>
             <InvitationPage token={token} user={user}
               onSuccess={result => { handleAuthSuccess(result); navigate('/dashboard', { replace: true }); }}
               onSignOut={async() => { await handleLogout(); }} />
@@ -622,7 +624,7 @@ function App() {
     return (
       <>
         {announcer}
-        <Suspense fallback={<main id="main-content" tabIndex={-1} role="status" aria-live="polite">Loading...</main>}>
+        <Suspense fallback={<main className="app" data-route-fallback="true"><div className="card" role="status" aria-live="polite">Loading...</div></main>}>
           <LandingPage isAuthenticated={Boolean(token)} />
         </Suspense>
       </>
@@ -637,7 +639,7 @@ function App() {
       <>
         {announcer}
         <div className={authShellClass}>
-          <Suspense fallback={<main id="main-content" tabIndex={-1} className="app"><div className="card" role="status" aria-live="polite">Loading...</div></main>}>
+          <Suspense fallback={<main className="app" data-route-fallback="true"><div className="card" role="status" aria-live="polite">Loading...</div></main>}>
             {authContent}
           </Suspense>
         </div>
@@ -743,7 +745,7 @@ function App() {
   );
 
   const renderUnauthenticatedRoutes = () => (
-    <Suspense fallback={<main id="main-content" tabIndex={-1} className="app"><div className="card" role="status" aria-live="polite">Loading...</div></main>}>
+    <Suspense fallback={<main className="app" data-route-fallback="true"><div className="card" role="status" aria-live="polite">Loading...</div></main>}>
       <Routes>
         <Route path="/telegram-login" element={authContent} />
         <Route path="/whatsapp-login" element={authContent} />

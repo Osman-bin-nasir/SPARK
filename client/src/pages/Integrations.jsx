@@ -84,6 +84,7 @@ function StatusBadge({ icon, loading, connected, hoverText }) {
 function IntegrationsPage({ activeOrganizationId, onOpenTeam, token, user, onUpdateUser }) {
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [driveStatus, setDriveStatus] = useState({ connected: false });
@@ -98,15 +99,14 @@ function IntegrationsPage({ activeOrganizationId, onOpenTeam, token, user, onUpd
   const isWhatsappLinked = Boolean(user?.whatsapp_id);
 
   async function confirmDisconnect() {
-    if (!pendingDisconnect) {
+    if (!pendingDisconnect || disconnecting) {
       return;
     }
 
     const service = pendingDisconnect;
-    setPendingDisconnect(null);
 
     try {
-      setLoading(true);
+      setDisconnecting(true);
       setError('');
       setNotice('');
       const endpoint = service === 'telegram' ? endpoints.unlinkTelegram : endpoints.unlinkWhatsapp;
@@ -118,7 +118,8 @@ function IntegrationsPage({ activeOrganizationId, onOpenTeam, token, user, onUpd
     } catch (requestError) {
       setError(requestError.message);
     } finally {
-      setLoading(false);
+      setDisconnecting(false);
+      setPendingDisconnect(null);
     }
   }
 
@@ -213,10 +214,10 @@ function IntegrationsPage({ activeOrganizationId, onOpenTeam, token, user, onUpd
             ? 'You will stop receiving Telegram alerts and chat submissions until you link Telegram again.'
             : 'You will stop receiving WhatsApp alerts and receipt submissions until you link WhatsApp again.'
         }
-        confirmLabel="Disconnect"
+        confirmLabel={disconnecting ? 'Disconnecting...' : 'Disconnect'}
         cancelLabel="Cancel"
         tone="danger"
-        busy={loading}
+        busy={disconnecting}
         onCancel={() => setPendingDisconnect(null)}
         onConfirm={confirmDisconnect}
       />

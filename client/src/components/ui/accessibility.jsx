@@ -2,6 +2,25 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { deferEffect } from '../../lib/defer-effect';
 import { focusElementById, getRouteAccessibilityMeta } from '../../lib/accessibility';
 
+function getDestinationMainLandmark() {
+  const mainTarget = document.getElementById('main-content');
+  if (!mainTarget || mainTarget.hasAttribute('data-route-fallback')) {
+    return null;
+  }
+  return mainTarget;
+}
+
+function isFocusableRestoreTarget(element) {
+  return Boolean(
+    element
+    && document.contains(element)
+    && !element.disabled
+    && !element.hasAttribute('disabled')
+    && element.getAttribute('aria-disabled') !== 'true'
+    && !element.closest('[inert]')
+  );
+}
+
 /**
  * WCAG 2.4.1 Bypass Blocks: lets keyboard and screen-reader users jump past repeated navigation.
  */
@@ -21,7 +40,8 @@ export function SkipLink({ targetId = 'main-content', label = 'Skip to main cont
 
 /**
  * WCAG 2.4.2 Page Titled & 4.1.3 Status Messages:
- * Synchronizes document.title on every route and politely announces client-side navigation.
+ * Synchronizes document.title on every route, announces client-side navigation,
+ * and moves focus to the resolved destination main landmark once lazy chunks finish loading.
  */
 export function RouteAnnouncer({ pathname, isAuthenticated }) {
   const [announcement, setAnnouncement] = useState('');
@@ -39,10 +59,30 @@ export function RouteAnnouncer({ pathname, isAuthenticated }) {
 
     return deferEffect(() => {
       setAnnouncement(`Navigated to ${meta.announcement}`);
-      const mainTarget = document.getElementById('main-content');
-      if (mainTarget && !mainTarget.contains(document.activeElement)) {
-        mainTarget.focus({ preventScroll: true });
+
+      const focusDestination = () => {
+        const mainTarget = getDestinationMainLandmark();
+        if (!mainTarget) {
+          return false;
+        }
+        if (!mainTarget.contains(document.activeElement)) {
+          mainTarget.focus({ preventScroll: true });
+        }
+        return true;
+      };
+
+      if (focusDestination() || typeof MutationObserver !== 'function' || !document.body) {
+        return undefined;
       }
+
+      const observer = new MutationObserver(() => {
+        if (focusDestination()) {
+          observer.disconnect();
+        }
+      });
+
+      observer.observe(document.body, { childList: true, subtree: true });
+      return () => observer.disconnect();
     });
   }, [pathname, isAuthenticated]);
 
@@ -107,10 +147,10 @@ export function ConfirmDialog({
       }
       const previous = previousFocusRef.current;
       previousFocusRef.current = null;
-      if (previous && document.contains(previous)) {
+      if (isFocusableRestoreTarget(previous)) {
         previous.focus();
       } else {
-        document.getElementById('main-content')?.focus({ preventScroll: true });
+        getDestinationMainLandmark()?.focus({ preventScroll: true });
       }
     };
   }, [open]);

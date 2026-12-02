@@ -4,6 +4,7 @@ import { post } from '../../services/http';
 import { endpoints } from '../../services/endpoints';
 import AuthLayout from '../auth/auth-layout';
 import { ExternalLinkCue } from '../../components/ui/accessibility';
+import { isInputValidationError } from '../../lib/accessibility';
 
 const TELEGRAM_BOT_URL = 'https://t.me/osman80bot';
 
@@ -39,7 +40,8 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [validationError, setValidationError] = useState('');
+  const [requestError, setRequestError] = useState('');
 
   const botMode = Boolean(telegramMode || whatsappMode);
   const eyebrow = 'SPARK';
@@ -64,14 +66,19 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
   async function handleSubmit(event) {
     event.preventDefault();
     if (loading) return;
-    setError('');
+    setValidationError('');
+    setRequestError('');
     setLoading(true);
 
     try {
       const result = await post(endpoints.login, { email, password });
       await onSuccess(result);
     } catch (err) {
-      setError(err.message);
+      if (isInputValidationError(err)) {
+        setValidationError(err.message);
+      } else {
+        setRequestError(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -100,13 +107,16 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
                   type="email"
                   value={email}
                   readOnly={Boolean(invitation)}
-                  onChange={(event) => setEmail(event.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    if (validationError) setValidationError('');
+                  }}
                   placeholder="you@company.com"
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck="false"
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? 'login-error' : undefined}
+                  aria-invalid={Boolean(validationError)}
+                  aria-describedby={validationError ? 'login-validation-error' : undefined}
                   required
                 />
               </div>
@@ -121,11 +131,14 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (validationError) setValidationError('');
+                  }}
                   placeholder="Enter your password"
                   autoComplete="current-password"
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? 'login-error' : undefined}
+                  aria-invalid={Boolean(validationError)}
+                  aria-describedby={validationError ? 'login-validation-error' : undefined}
                   required
                 />
                 <button
@@ -140,9 +153,15 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
               </div>
             </div>
 
-            {error && (
-              <p id="login-error" className="auth-message is-error" role="alert">
-                {error}
+            {validationError && (
+              <p id="login-validation-error" className="auth-message is-error" role="alert">
+                {validationError}
+              </p>
+            )}
+
+            {requestError && (
+              <p className="auth-message is-error" role="alert">
+                {requestError}
               </p>
             )}
 

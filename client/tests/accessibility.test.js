@@ -9,6 +9,7 @@ import {
   getNextMenuIndex,
   getNextTabIndex,
   getRouteAccessibilityMeta,
+  isInputValidationError,
   meetsWcagAA
 } from '../src/lib/accessibility.js';
 import { routeLoaders } from '../src/app/route-loaders.js';
@@ -242,5 +243,42 @@ test('every routed view exposes a top-level h1 heading and avoids nested main la
 
   const appContent = fs.readFileSync(path.join(SRC_DIR, 'App.jsx'), 'utf8');
   assert.doesNotMatch(appContent, /<main[^>]*>\s*\{token \? renderAuthenticatedRoutes/, 'App.jsx must not wrap AppShell or AuthLayout inside another <main>');
+  assert.doesNotMatch(appContent, /<main[^>]+role="status"/, 'App.jsx must not override <main> landmark role with role="status"');
   assert.match(appContent, /<RouteAnnouncer\b/, 'App.jsx should mount <RouteAnnouncer />');
+});
+
+test('validation error classifier separates input errors from transport and server failures', () => {
+  assert.equal(isInputValidationError({ statusCode: 400 }), true);
+  assert.equal(isInputValidationError({ statusCode: 401 }), true);
+  assert.equal(isInputValidationError({ statusCode: 409 }), true);
+  assert.equal(isInputValidationError({ statusCode: 422 }), true);
+  assert.equal(isInputValidationError({ statusCode: 408 }), false);
+  assert.equal(isInputValidationError({ statusCode: 429 }), false);
+  assert.equal(isInputValidationError({ statusCode: 500 }), false);
+  assert.equal(isInputValidationError(new Error('Network error')), false);
+});
+
+test('charts, tabpanels, and validation descriptions follow WAI-ARIA focus and error-association rules', () => {
+  const chartPages = [
+    'features/dashboard/dashboard.page.jsx',
+    'pages/Analytics.jsx'
+  ];
+
+  for (const relativePath of chartPages) {
+    const content = fs.readFileSync(path.join(SRC_DIR, relativePath), 'utf8');
+    for (const match of content.matchAll(/<(PieChart|AreaChart|BarChart)\b[^>]*>/g)) {
+      assert.match(match[0], /accessibilityLayer=\{false\}/, `${relativePath} chart should set accessibilityLayer={false}`);
+      assert.match(match[0], /tabIndex=\{-1\}/, `${relativePath} chart should set tabIndex={-1}`);
+    }
+  }
+
+  const insightsContent = fs.readFileSync(path.join(SRC_DIR, 'pages/Insights.jsx'), 'utf8');
+  assert.match(insightsContent, /role="tabpanel"[\s\S]*?tabIndex=\{0\}/, 'Insights tabpanel should be keyboard focusable');
+
+  const signupContent = fs.readFileSync(path.join(SRC_DIR, 'features/signup/signup.page.jsx'), 'utf8');
+  assert.match(signupContent, /id="signup-workspace"[\s\S]*?aria-describedby=/, 'Signup workspace input should expose aria-describedby');
+
+  const approvalsContent = fs.readFileSync(path.join(SRC_DIR, 'pages/Approvals.jsx'), 'utf8');
+  assert.match(approvalsContent, /id="approval-feedback"/, 'Approvals feedback banner should define id="approval-feedback"');
+  assert.match(approvalsContent, /aria-describedby=\{vendorInvalid \? 'approval-feedback' : undefined\}/);
 });
