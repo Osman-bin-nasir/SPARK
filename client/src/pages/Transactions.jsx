@@ -6,6 +6,7 @@ import { endpoints } from '../services/endpoints';
 import { pageCache } from '../services/page-cache';
 import { getStoredUser, getAccessToken } from '../services/session';
 import { markDashboardSnapshotStale } from '../features/dashboard/dashboard.cache';
+import { ExternalLinkCue } from '../components/ui/accessibility';
 
 const GOOGLE_SHEET_WINDOWS = [
   { value: '1m', label: '1M' },
@@ -292,29 +293,29 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
           .premium-table-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
           .premium-table-title { font-size: 1.5rem; font-weight: 600; margin: 0; }
           .premium-controls { display: flex; gap: 12px; flex-wrap: wrap; }
-          .premium-input, .premium-select { background: var(--card); border: 1px solid var(--border); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
-          .premium-btn { background: var(--card); border: 1px solid var(--border); color: var(--text-primary); padding: 8px 16px; border-radius: 6px; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 150ms ease; }
-          .premium-btn:hover { background: var(--border); }
+          .premium-input, .premium-select { background: var(--card); border: 1px solid var(--border-strong); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
+          .premium-btn { background: var(--card); border: 1px solid var(--border-strong); color: var(--text-primary); padding: 8px 16px; border-radius: 6px; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 150ms ease; }
+          .premium-btn:hover:not(:disabled) { background: var(--border); color: var(--text-primary); transform: none; box-shadow: none; }
           .premium-btn:disabled { opacity: 0.6; cursor: not-allowed; }
           .premium-table-wrapper { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
           .premium-table { width: 100%; border-collapse: collapse; text-align: left; }
           .premium-table th { padding: 16px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); border-bottom: 1px solid var(--border); font-weight: 600; }
           .premium-table td { padding: 16px; font-size: 0.9rem; border-bottom: 1px solid var(--border); color: var(--text-primary); transition: background 150ms ease; }
-          .premium-table tbody tr:hover td { background: rgba(255,255,255,0.02); }
+          .premium-table tbody tr:hover td { background: rgba(148, 163, 184, 0.06); }
           .premium-table tbody tr:last-child td { border-bottom: none; }
           .premium-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 100px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-          .badge-blue { background: rgba(59, 130, 246, 0.12); color: var(--accent-blue); border: 1px solid rgba(59, 130, 246, 0.22); }
-          .badge-green { background: rgba(34, 197, 94, 0.1); color: var(--accent-green); border: 1px solid rgba(34, 197, 94, 0.2); }
-          .badge-yellow { background: rgba(234, 179, 8, 0.1); color: #eab308; border: 1px solid rgba(234, 179, 8, 0.2); }
-          .badge-red { background: rgba(239, 68, 68, 0.1); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.2); }
-          .premium-ghost-btn { background: transparent; border: none; color: var(--accent-blue); font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: background 150ms ease, color 150ms ease; }
-          .premium-ghost-btn:hover { background: rgba(59, 130, 246, 0.14); color:rgb(255, 255, 255); }
+          .badge-blue { background: var(--notice-bg); color: var(--notice-text); border: 1px solid var(--notice-border); }
+          .badge-green { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border); }
+          .badge-yellow { background: var(--warning-bg); color: var(--warning-text); border: 1px solid var(--warning-border); }
+          .badge-red { background: var(--error-bg); color: var(--error-text); border: 1px solid var(--error-border); }
+          .premium-ghost-btn { background: transparent; border: none; color: var(--accent-blue); font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 6px 10px; height: auto; min-height: 32px; border-radius: 4px; transition: background 150ms ease, color 150ms ease; box-shadow: none; }
+          .premium-ghost-btn:hover:not(:disabled) { background: var(--notice-bg); color: var(--notice-text); transform: none; box-shadow: none; }
           .premium-ocr-panel { background: rgba(0,0,0,0.02); padding: 24px; border-bottom: 1px solid var(--border); }
           .dark .premium-ocr-panel { background: rgba(255,255,255,0.02); }
           .premium-ocr-grid { display: grid; gap: 12px; font-size: 0.85rem; }
           .premium-ocr-pre { background: var(--bg); padding: 12px; border-radius: 6px; border: 1px solid var(--border); white-space: pre-wrap; font-family: monospace; color: var(--text-secondary); max-height: 200px; overflow-y: auto; }
-          .premium-sheets-note { margin-bottom: 24px; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(15, 157, 88, 0.18); background: rgba(15, 157, 88, 0.06); display: grid; gap: 8px; }
-          .premium-sheets-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #0f9d58; }
+          .premium-sheets-note { margin-bottom: 24px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--success-border); background: var(--success-bg); display: grid; gap: 8px; }
+          .premium-sheets-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--success-text); }
           .premium-sheets-copy { margin: 0; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6; }
           .premium-sheets-status { margin: 0; color: var(--text-secondary); font-size: 0.85rem; }
           .premium-sheets-status.error { color: var(--accent-red); }
@@ -323,15 +324,25 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
 
       <div className="premium-table-header">
         <div>
-          <h2 className="premium-table-title">Transactions</h2>
+          <h1 className="premium-table-title">Transactions</h1>
         </div>
-        <form className="premium-controls" onSubmit={event => {
-          event.preventDefault();
-          const vendor = String(new FormData(event.currentTarget).get('vendor') || '').trim();
-          if (vendor === filters.vendor) fetchTransactions(true);
-          else setFilters({ ...filters, vendor });
-        }}>
-          <select className="premium-select" value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })}>
+        <form
+          className="premium-controls"
+          role="search"
+          aria-label="Filter and export transactions"
+          onSubmit={event => {
+            event.preventDefault();
+            const vendor = String(new FormData(event.currentTarget).get('vendor') || '').trim();
+            if (vendor === filters.vendor) fetchTransactions(true);
+            else setFilters({ ...filters, vendor });
+          }}
+        >
+          <select
+            className="premium-select"
+            aria-label="Filter by review status"
+            value={filters.status}
+            onChange={e => setFilters({ ...filters, status: e.target.value })}
+          >
             <option value="">All Statuses</option>
             <option value="approved">Approved</option>
             <option value="auto_verified">Auto Verified</option>
@@ -339,7 +350,7 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
           </select>
           <input
             className="premium-input"
-            type="text"
+            type="search"
             placeholder="Search vendor..."
             aria-label="Search vendor"
             name="vendor"
@@ -347,7 +358,12 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
             defaultValue={filters.vendor}
           />
           <button className="premium-btn" type="submit">Search</button>
-          <select className="premium-select" value={sheetRange} onChange={e => setSheetRange(e.target.value)}>
+          <select
+            className="premium-select"
+            aria-label="Google Sheets sync range"
+            value={sheetRange}
+            onChange={e => setSheetRange(e.target.value)}
+          >
             {GOOGLE_SHEET_WINDOWS.map((window) => (
               <option key={window.value} value={window.value}>
                 Google Sheets {window.label}
@@ -366,11 +382,14 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
           Only the active organisation&apos;s transactions are exported into Google Sheets. The `1M`, `3M`, `6M`, and `12M` tabs are generated from your database, and edits inside Google Sheets do not update SPARK transactions.
         </p>
         {sheetError ? (
-          <p className="premium-sheets-status error">{sheetError}</p>
+          <p className="premium-sheets-status error" role="alert">{sheetError}</p>
         ) : sheetInfo?.selected_tab ? (
-          <p className="premium-sheets-status">
+          <p className="premium-sheets-status" role="status" aria-live="polite">
             Last synced {sheetInfo.selected_tab.label} with {sheetInfo.selected_tab.row_count} transactions on {new Date(sheetInfo.synced_at).toLocaleString()}.{' '}
-            <a href={sheetInfo.selected_tab.url} target="_blank" rel="noopener noreferrer">Open Google Sheets</a>
+            <a href={sheetInfo.selected_tab.url} target="_blank" rel="noopener noreferrer" className="legal-link">
+              Open Google Sheets
+              <ExternalLinkCue />
+            </a>
           </p>
         ) : (
           <p className="premium-sheets-status">Pick a time window, then sync and open the matching Google Sheets tab.</p>
@@ -380,21 +399,23 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
       <div className="premium-table-wrapper">
         {pageError && <p role="alert" style={{ padding: '16px' }}>{pageError} <button type="button" onClick={() => fetchTransactions(true)}>Retry</button></p>}
         <table className="premium-table">
+          <caption className="sr-only">Organization transactions</caption>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Vendor</th>
-              <th>Category</th>
-              <th>Amount</th>
-              <th>Status</th>
-              <th>Actions</th>
+              <th scope="col">Date</th>
+              <th scope="col">Vendor</th>
+              <th scope="col">Category</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Status</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan="6" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-secondary)' }}>Loading transactions...</td></tr>}
+            {loading && <tr><td colSpan="6" role="status" aria-live="polite" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-secondary)' }}>Loading transactions...</td></tr>}
             {!loading && !transactions.length && !pageError && <tr><td colSpan="6" style={{ padding: '24px' }}>No transactions match these filters.</td></tr>}
             {!loading && transactions.map((tx) => {
               const statusMeta = getReviewStatusMeta(tx);
+              const ocrPanelId = `transaction-ocr-${tx.id}`;
 
               return (
                 <React.Fragment key={tx.id}>
@@ -403,21 +424,21 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         {editingId === tx.id
-                          ? <input className="premium-input" style={{ width: '100%', padding: '4px 8px' }} value={editForm.vendor} onChange={e => setEditForm({ ...editForm, vendor: e.target.value })} />
+                          ? <input className="premium-input" aria-label={`Vendor for ${tx.vendor}`} style={{ width: '100%', padding: '4px 8px' }} value={editForm.vendor} onChange={e => setEditForm({ ...editForm, vendor: e.target.value })} />
                           : <span style={{ fontWeight: 500 }}>{tx.vendor}</span>
                         }
-                        {tx.duplicate_score > 0.8 && <span className="premium-badge badge-red" style={{ padding: '2px 6px', fontSize: '10px' }}>Possible Dup</span>}
+                        {tx.duplicate_score > 0.8 && <span className="premium-badge badge-red" style={{ padding: '2px 6px', fontSize: '11px' }}>Possible Dup</span>}
                       </div>
                     </td>
                     <td>
                       {editingId === tx.id
-                        ? <input className="premium-input" style={{ width: '100%', padding: '4px 8px' }} value={editForm.category} onChange={e => setEditForm({ ...editForm, category: e.target.value })} />
+                        ? <input className="premium-input" aria-label={`Category for ${tx.vendor}`} style={{ width: '100%', padding: '4px 8px' }} value={editForm.category} onChange={e => setEditForm({ ...editForm, category: e.target.value })} />
                         : <span style={{ color: 'var(--text-secondary)' }}>{tx.category}</span>
                       }
                     </td>
                     <td style={{ fontWeight: 600 }}>
                       {editingId === tx.id
-                        ? <input className="premium-input" style={{ width: '100%', padding: '4px 8px' }} value={editForm.amount} onChange={e => setEditForm({ ...editForm, amount: e.target.value })} />
+                        ? <input className="premium-input" type="number" step="0.01" min="0.01" aria-label={`Amount for ${tx.vendor}`} style={{ width: '100%', padding: '4px 8px' }} value={editForm.amount} onChange={e => setEditForm({ ...editForm, amount: e.target.value })} />
                         : `$${Number(tx.amount).toFixed(2)}`
                       }
                     </td>
@@ -428,10 +449,38 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '8px' }}>
-                        <button className="premium-ghost-btn" onClick={() => handleExpand(tx.id)}>{expandedId === tx.id ? 'Hide OCR' : 'View OCR'}</button>
+                        <button
+                          type="button"
+                          className="premium-ghost-btn"
+                          aria-expanded={expandedId === tx.id}
+                          aria-controls={ocrPanelId}
+                          aria-label={`${expandedId === tx.id ? 'Hide' : 'View'} OCR details for ${tx.vendor}`}
+                          onClick={() => handleExpand(tx.id)}
+                        >
+                          {expandedId === tx.id ? 'Hide OCR' : 'View OCR'}
+                        </button>
                         {canEdit && (editingId === tx.id
-                          ? <button className="premium-ghost-btn" disabled={Boolean(savingId)} style={{ color: 'var(--accent-green)' }} onClick={() => handleSave(tx.id)}>{savingId === tx.id ? 'Saving...' : 'Save'}</button>
-                          : <button className="premium-ghost-btn" onClick={() => handleEdit(tx)}>Edit</button>
+                          ? (
+                            <button
+                              type="button"
+                              className="premium-ghost-btn"
+                              disabled={Boolean(savingId)}
+                              style={{ color: 'var(--accent-green)' }}
+                              aria-label={`Save changes for ${tx.vendor}`}
+                              onClick={() => handleSave(tx.id)}
+                            >
+                              {savingId === tx.id ? 'Saving...' : 'Save'}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="premium-ghost-btn"
+                              aria-label={`Edit transaction for ${tx.vendor}`}
+                              onClick={() => handleEdit(tx)}
+                            >
+                              Edit
+                            </button>
+                          )
                         )}
                       </div>
                     </td>
@@ -439,37 +488,37 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                   {expandedId === tx.id && (
                     <tr>
                       <td colSpan="6" style={{ padding: 0 }}>
-                        <div className="premium-ocr-panel">
+                        <div id={ocrPanelId} className="premium-ocr-panel" role="region" aria-label={`OCR details for ${tx.vendor}`}>
                           {expandedData ? (
                             <div className="premium-ocr-grid">
-                              <div style={{ display: 'flex', gap: '24px' }}>
+                              <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
                                 <div>
-                                  <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '10px', textTransform: 'uppercase', marginBottom: '4px' }}>Extraction Confidence</span>
-                                  <strong style={{ color: (expandedData.document?.extraction_confidence || tx.confidence_score) > 0.8 ? 'var(--accent-green)' : 'var(--accent-yellow)' }}>
+                                  <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '4px' }}>Extraction Confidence</span>
+                                  <strong style={{ color: (expandedData.document?.extraction_confidence || tx.confidence_score) > 0.8 ? 'var(--accent-green)' : 'var(--accent-amber)' }}>
                                     {Number((expandedData.document?.extraction_confidence || tx.confidence_score) * 100).toFixed(1)}%
                                   </strong>
                                 </div>
                                 {tx.duplicate_score > 0.8 && (
                                   <div>
-                                    <span style={{ color: 'var(--accent-red)', display: 'block', fontSize: '10px', textTransform: 'uppercase', marginBottom: '4px' }}>Duplicate Warning</span>
+                                    <span style={{ color: 'var(--accent-red)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '4px' }}>Duplicate Warning</span>
                                     <strong>Matches #{tx.duplicate_of_transaction_id?.substring(0,8)}...</strong>
                                   </div>
                                 )}
                               </div>
                               <div style={{ marginTop: '12px' }}>
-                                <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '10px', textTransform: 'uppercase', marginBottom: '8px' }}>Raw Extracted Text</span>
+                                <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '8px' }}>Raw Extracted Text</span>
                                 <div className="premium-ocr-pre">
                                   {expandedData.document?.extracted_text || expandedData.document?.text_content || 'No raw text available'}
                                 </div>
                               </div>
                               <div style={{ marginTop: '12px' }}>
-                                <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '10px', textTransform: 'uppercase', marginBottom: '8px' }}>
+                                <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '8px' }}>
                                   Source Document
                                 </span>
                                 {loadingPreview ? (
-                                  <span style={{ color: 'var(--text-secondary)' }}>Loading document preview...</span>
+                                  <span role="status" aria-live="polite" style={{ color: 'var(--text-secondary)' }}>Loading document preview...</span>
                                 ) : previewError ? (
-                                  <span style={{ color: 'var(--accent-red)' }}>{previewError}</span>
+                                  <span role="alert" style={{ color: 'var(--accent-red)' }}>{previewError}</span>
                                 ) : previewUrl && expandedData.document?.file_type?.startsWith('image/') ? (
                                   <img
                                     src={previewUrl}
@@ -497,7 +546,7 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                                 )}
                               </div>
                             </div>
-                          ) : <span role={previewError ? 'alert' : 'status'} style={{ color: previewError ? 'var(--accent-red)' : 'var(--text-secondary)' }}>{previewError || 'Loading receipt details...'}</span>}
+                          ) : <span role={previewError ? 'alert' : 'status'} aria-live="polite" style={{ color: previewError ? 'var(--accent-red)' : 'var(--text-secondary)' }}>{previewError || 'Loading receipt details...'}</span>}
                         </div>
                       </td>
                     </tr>
@@ -507,13 +556,13 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
             })}
           </tbody>
         </table>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', borderTop: '1px solid var(--border)' }}>
-          <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Page {page} · {transactions.length} shown · {total} total</span>
+        <nav aria-label="Transactions pagination" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: '12px' }}>
+          <span aria-live="polite" style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Page {page} · {transactions.length} shown · {total} total</span>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="premium-btn" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <button className="premium-btn" disabled={loading || page * pageSize >= total} onClick={() => setPage(page + 1)}>Next</button>
+            <button type="button" className="premium-btn" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+            <button type="button" className="premium-btn" disabled={loading || page * pageSize >= total} onClick={() => setPage(page + 1)}>Next</button>
           </div>
-        </div>
+        </nav>
       </div>
     </div>
   );

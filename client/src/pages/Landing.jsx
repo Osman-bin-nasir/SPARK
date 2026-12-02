@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ExternalLinkCue, SkipLink } from '../components/ui/accessibility';
 
 const TELEGRAM_BOT_URL = 'https://t.me/osman80bot';
 const SUPPORT_EMAIL = 'sparkfinancehq@gmail.com';
@@ -251,7 +252,7 @@ function HeroDashboard() {
               <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
               Synced 2m ago
             </span>
-            <span className="hidden text-[10.5px] text-[#9CA3AF] md:inline">Jun 2026</span>
+            <span className="hidden text-[10.5px] text-[#596373] md:inline">Jun 2026</span>
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0B1220] text-[10px] font-semibold text-white">
               O
             </span>
@@ -260,17 +261,17 @@ function HeroDashboard() {
 
         <div className="grid grid-cols-3 divide-x divide-[#EEF0F3] border-b border-[#EEF0F3]">
           <div className="px-4 py-3">
-            <p className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#9CA3AF]">Cash on hand</p>
+            <p className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#596373]">Cash on hand</p>
             <p className="mt-1 text-[16px] font-semibold tabular-nums tracking-[-0.02em] text-[#0B1220]">$412,900</p>
             <p className="text-[9.5px] font-medium text-[#047857]">+2.4% MoM</p>
           </div>
           <div className="px-4 py-3">
-            <p className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#9CA3AF]">Monthly burn</p>
+            <p className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#596373]">Monthly burn</p>
             <p className="mt-1 text-[16px] font-semibold tabular-nums tracking-[-0.02em] text-[#0B1220]">$18,420</p>
             <p className="text-[9.5px] font-medium text-[#047857]">−6.1% MoM</p>
           </div>
           <div className="px-4 py-3">
-            <p className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#9CA3AF]">Runway</p>
+            <p className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#596373]">Runway</p>
             <p className="mt-1 text-[16px] font-semibold tabular-nums tracking-[-0.02em] text-[#0B1220]">22.4 mo</p>
             <p className="text-[9.5px] font-medium text-[#6B7280]">Cash out Apr 2028</p>
           </div>
@@ -278,7 +279,7 @@ function HeroDashboard() {
 
         <div className="flex items-end justify-between gap-4 px-4 pt-4">
           <div>
-            <p className="text-[9.5px] font-medium uppercase tracking-[0.14em] text-[#9CA3AF]">June spend</p>
+            <p className="text-[9.5px] font-medium uppercase tracking-[0.14em] text-[#596373]">June spend</p>
             <p className="mt-1 text-[26px] font-semibold leading-none tabular-nums tracking-[-0.035em] text-[#0B1220]">
               $18,420
             </p>
@@ -303,12 +304,13 @@ function HeroDashboard() {
             <span className="text-[10px] text-[#6B7280]">128 in June</span>
           </div>
           <table className="w-full border-collapse text-left">
+            <caption className="sr-only">Sample recent receipts</caption>
             <thead>
-              <tr className="border-y border-[#F1F3F5] bg-[#FAFBFC] text-[9px] uppercase tracking-[0.1em] text-[#9CA3AF]">
-                <th className="px-4 py-1.5 font-medium">Vendor</th>
-                <th className="hidden px-3 py-1.5 font-medium xl:table-cell">Category</th>
-                <th className="px-3 py-1.5 text-right font-medium">Amount</th>
-                <th className="px-4 py-1.5 text-right font-medium">Status</th>
+              <tr className="border-y border-[#F1F3F5] bg-[#FAFBFC] text-[9px] uppercase tracking-[0.1em] text-[#596373]">
+                <th scope="col" className="px-4 py-1.5 font-medium">Vendor</th>
+                <th scope="col" className="hidden px-3 py-1.5 font-medium xl:table-cell">Category</th>
+                <th scope="col" className="px-3 py-1.5 text-right font-medium">Amount</th>
+                <th scope="col" className="px-4 py-1.5 text-right font-medium">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F1F3F5]">
@@ -321,7 +323,7 @@ function HeroDashboard() {
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-[11px] font-medium leading-tight text-[#0B1220]">{receipt.vendor}</p>
-                        <p className="truncate text-[9px] leading-tight text-[#9CA3AF]">{receipt.detail}</p>
+                        <p className="truncate text-[9px] leading-tight text-[#596373]">{receipt.detail}</p>
                       </div>
                     </div>
                   </td>
@@ -350,7 +352,7 @@ function HeroDashboard() {
             <span className="text-[#229ED9]"><Icon name="telegram" className="h-3.5 w-3.5" /></span>
             Telegram · 09:41
           </span>
-          <span className="text-[9px] font-medium text-[#9CA3AF]">OCR 4.2s</span>
+          <span className="text-[9px] font-medium text-[#596373]">OCR 4.2s</span>
         </div>
         <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-[#EEF0F3] bg-[#FAFBFC] p-2">
           <span className="flex h-7 w-7 items-center justify-center rounded border border-[#E7E9EC] bg-white text-[#DC2626]">
@@ -358,7 +360,7 @@ function HeroDashboard() {
           </span>
           <div className="min-w-0">
             <p className="truncate text-[10px] font-medium text-[#0B1220]">receipt-aws-jun.pdf</p>
-            <p className="text-[8.5px] text-[#9CA3AF]">PDF · 218 KB</p>
+            <p className="text-[8.5px] text-[#596373]">PDF · 218 KB</p>
           </div>
           <span className="ml-auto text-[10.5px] font-semibold tabular-nums text-[#0B1220]">$1,284</span>
         </div>
@@ -391,7 +393,7 @@ function ExtractionPanel() {
           </span>
           <div>
             <p className="text-[11.5px] font-semibold text-[#0B1220]">SPARK Bot</p>
-            <p className="text-[9.5px] text-[#9CA3AF]">Telegram · today, 09:41</p>
+            <p className="text-[9.5px] text-[#596373]">Telegram · today, 09:41</p>
           </div>
           <span className="ml-auto rounded-full bg-[#ECFDF5] px-2 py-0.5 text-[9px] font-semibold text-[#047857]">Received</span>
         </div>
@@ -401,7 +403,7 @@ function ExtractionPanel() {
           </span>
           <div className="min-w-0">
             <p className="truncate text-[10.5px] font-medium text-[#0B1220]">receipt-aws-jun.pdf</p>
-            <p className="text-[9px] text-[#9CA3AF]">PDF · 218 KB · forwarded from phone</p>
+            <p className="text-[9px] text-[#596373]">PDF · 218 KB · forwarded from phone</p>
           </div>
         </div>
       </div>
@@ -422,7 +424,7 @@ function ExtractionPanel() {
         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
           {fields.map(([label, value]) => (
             <div key={label}>
-              <dt className="text-[9px] font-medium uppercase tracking-[0.1em] text-[#9CA3AF]">{label}</dt>
+              <dt className="text-[9px] font-medium uppercase tracking-[0.1em] text-[#596373]">{label}</dt>
               <dd className="mt-0.5 text-[11px] font-medium text-[#0B1220]">{value}</dd>
             </div>
           ))}
@@ -440,7 +442,7 @@ function ApprovalPanel() {
           <p className="text-[11.5px] font-semibold text-[#0B1220]">Approvals</p>
           <span className="rounded-full bg-[#FFFBEB] px-1.5 py-0.5 text-[9px] font-semibold text-[#B45309]">2 waiting</span>
         </div>
-        <span className="text-[9.5px] text-[#9CA3AF]">This month</span>
+        <span className="text-[9.5px] text-[#596373]">This month</span>
       </div>
 
       <div className="mt-3 space-y-2">
@@ -477,7 +479,7 @@ function ApprovalPanel() {
           </div>
           <div className="mt-2.5 flex items-center justify-between">
             <span className="rounded bg-[#ECFDF5] px-1.5 py-0.5 text-[8.5px] font-semibold text-[#047857]">Within budget</span>
-            <span className="text-[9px] font-medium text-[#9CA3AF]">Auto-approved</span>
+            <span className="text-[9px] font-medium text-[#596373]">Auto-approved</span>
           </div>
         </div>
       </div>
@@ -567,11 +569,12 @@ export default function LandingPage({ isAuthenticated = false }) {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#0B1220] antialiased">
-      <div className="sticky top-0 z-50 border-b border-[#E7E9EC]/90 bg-[#F8FAFC]/85 backdrop-blur-md">
+      <SkipLink targetId="main-content" />
+      <header className="sticky top-0 z-50 border-b border-[#E7E9EC]/90 bg-[#F8FAFC]/85 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-[1180px] items-center justify-between gap-6 px-6 py-3.5">
           <Brand />
 
-          <nav className="hidden items-center gap-7 md:flex" aria-label="Sections">
+          <nav className="hidden items-center gap-7 md:flex" aria-label="Primary sections">
             {navLinks.map((link) => (
               <a
                 key={link.label}
@@ -601,12 +604,13 @@ export default function LandingPage({ isAuthenticated = false }) {
             >
               <Icon name="telegram" className="h-3.5 w-3.5" />
               Launch bot
+              <ExternalLinkCue />
             </a>
           </div>
         </div>
-      </div>
+      </header>
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="relative overflow-hidden">
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(70%_60%_at_50%_0%,#E9EFFF_0%,rgba(248,250,252,0)_70%)]"
@@ -616,7 +620,7 @@ export default function LandingPage({ isAuthenticated = false }) {
           <div className="relative mx-auto grid w-full max-w-[1180px] gap-14 px-6 pb-24 pt-14 lg:grid-cols-[1.02fr_0.98fr] lg:items-center lg:gap-10 lg:pt-20">
             <div>
               <span className="inline-flex items-center gap-2 rounded-full border border-[#E2E6EA] bg-white px-3 py-1.5 text-[11.5px] font-medium text-[#4B5563] shadow-[0_1px_2px_rgba(11,18,32,0.04)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
                 Finance operations for founder-led teams
               </span>
 
@@ -639,6 +643,7 @@ export default function LandingPage({ isAuthenticated = false }) {
                 >
                   <Icon name="telegram" className="h-4 w-4" />
                   Launch on Telegram
+                  <ExternalLinkCue />
                 </a>
                 <a
                   className="inline-flex items-center gap-2 rounded-lg border border-[#DDE1E6] bg-white px-5 py-3 text-[13.5px] font-semibold text-[#0B1220] transition-colors hover:border-[#C7CDD4] hover:bg-[#F7F8FA]"
@@ -708,11 +713,11 @@ export default function LandingPage({ isAuthenticated = false }) {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-[#E7E9EC] bg-[#FAFBFC] p-5">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">Without SPARK</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#596373]">Without SPARK</p>
                 <ul className="mt-4 space-y-3">
                   {problems.map((problem) => (
                     <li key={problem} className="flex gap-2.5 text-[12px] leading-5 text-[#6B7280]">
-                      <span className="mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#E3E6EA] text-[9px] text-[#9CA3AF]">
+                      <span aria-hidden="true" className="mt-1 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#E3E6EA] text-[9px] text-[#596373]">
                         ×
                       </span>
                       {problem}
@@ -748,7 +753,7 @@ export default function LandingPage({ isAuthenticated = false }) {
           <div className="mt-14 space-y-16 sm:mt-16 sm:space-y-24">
             <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-14">
               <div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">01 · Capture</p>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#596373]">01 · Capture</p>
                 <h3 className="mt-3 text-[1.55rem] font-semibold leading-tight tracking-[-0.025em] text-[#0B1220] sm:text-[1.75rem]">
                   Every channel, one inbox
                 </h3>
@@ -774,7 +779,7 @@ export default function LandingPage({ isAuthenticated = false }) {
 
             <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-14">
               <div className="lg:order-2">
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">02 · Control</p>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#596373]">02 · Control</p>
                 <h3 className="mt-3 text-[1.55rem] font-semibold leading-tight tracking-[-0.025em] text-[#0B1220] sm:text-[1.75rem]">
                   Approvals that leave a trail
                 </h3>
@@ -802,7 +807,7 @@ export default function LandingPage({ isAuthenticated = false }) {
 
             <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-14">
               <div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">03 · Clarity</p>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#596373]">03 · Clarity</p>
                 <h3 className="mt-3 text-[1.55rem] font-semibold leading-tight tracking-[-0.025em] text-[#0B1220] sm:text-[1.75rem]">
                   Burn, runway, and budgets in one read
                 </h3>
@@ -843,7 +848,7 @@ export default function LandingPage({ isAuthenticated = false }) {
                     <span className="flex h-7 w-7 items-center justify-center rounded-md border border-[#DDE1E6] bg-white text-[10.5px] font-semibold text-[#1D4ED8]">
                       {step.index}
                     </span>
-                    <span className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#9CA3AF]">{step.meta}</span>
+                    <span className="text-[9.5px] font-medium uppercase tracking-[0.12em] text-[#596373]">{step.meta}</span>
                   </div>
                   <h3 className="mt-5 text-[15px] font-semibold text-[#0B1220]">{step.title}</h3>
                   <p className="mt-2 text-[13px] leading-6 text-[#5B6472]">{step.body}</p>
@@ -911,6 +916,7 @@ export default function LandingPage({ isAuthenticated = false }) {
                 >
                   <Icon name="telegram" className="h-4 w-4" />
                   Launch on Telegram
+                  <ExternalLinkCue />
                 </a>
                 <Link
                   className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/20 px-5 py-3 text-[13.5px] font-semibold text-white transition-colors hover:border-white/35 hover:bg-white/5"
@@ -937,27 +943,27 @@ export default function LandingPage({ isAuthenticated = false }) {
               </a>
             </div>
 
-            <div>
-              <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">Product</h3>
+            <nav aria-label="Product">
+              <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#596373]">Product</h2>
               <ul className="mt-4 space-y-2.5 text-[12.5px]">
                 <li><a className="text-[#4B5563] hover:text-[#0B1220]" href="#product">Capabilities</a></li>
                 <li><a className="text-[#4B5563] hover:text-[#0B1220]" href="#workflow">Workflow</a></li>
                 <li><a className="text-[#4B5563] hover:text-[#0B1220]" href="#security">Security</a></li>
                 <li><Link className="text-[#4B5563] hover:text-[#0B1220]" to={appPath}>{topActionLabel}</Link></li>
               </ul>
-            </div>
+            </nav>
 
-            <div>
-              <h3 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">Company</h3>
+            <nav aria-label="Company">
+              <h2 className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#596373]">Company</h2>
               <ul className="mt-4 space-y-2.5 text-[12.5px]">
                 <li><Link className="text-[#4B5563] hover:text-[#0B1220]" to="/contact">Contact</Link></li>
                 <li><Link className="text-[#4B5563] hover:text-[#0B1220]" to="/privacy-policy">Privacy Policy</Link></li>
                 <li><Link className="text-[#4B5563] hover:text-[#0B1220]" to="/terms-of-service">Terms of Service</Link></li>
               </ul>
-            </div>
+            </nav>
           </div>
 
-          <div className="mt-10 flex flex-col gap-2 border-t border-[#E7E9EC] pt-5 text-[11px] text-[#9CA3AF] sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-10 flex flex-col gap-2 border-t border-[#E7E9EC] pt-5 text-[11px] text-[#596373] sm:flex-row sm:items-center sm:justify-between">
             <p>© 2026 SPARK Financial. Not a bank. SPARK organizes finance data and does not hold funds.</p>
             <p className="sm:text-right">Made for teams of 2–50.</p>
           </div>

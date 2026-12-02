@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { post } from '../../services/http';
 import { endpoints } from '../../services/endpoints';
 import AuthLayout from '../auth/auth-layout';
+import { ExternalLinkCue } from '../../components/ui/accessibility';
 
 const TELEGRAM_BOT_URL = 'https://t.me/osman80bot';
 
@@ -79,7 +80,7 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
   return (
     <AuthLayout onSwitch={onSwitchToSignup}>
           <p className="auth-form-eyebrow">{eyebrow}</p>
-          <h2 className="auth-title" id="auth-title">{title}</h2>
+          <h1 className="auth-title" id="auth-title">{title}</h1>
           <p className="auth-subtitle">{subtitle}</p>
 
           {notice && (
@@ -88,7 +89,7 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
             </p>
           )}
 
-          <form className="auth-form" onSubmit={handleSubmit}>
+          <form className="auth-form" onSubmit={handleSubmit} aria-busy={loading}>
             <div className="auth-field">
               <label className="auth-label" htmlFor="auth-email">Email</label>
               <div className="auth-input-wrap">
@@ -104,6 +105,8 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck="false"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'login-error' : undefined}
                   required
                 />
               </div>
@@ -121,6 +124,8 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
                   onChange={(event) => setPassword(event.target.value)}
                   placeholder="Enter your password"
                   autoComplete="current-password"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'login-error' : undefined}
                   required
                 />
                 <button
@@ -136,7 +141,7 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
             </div>
 
             {error && (
-              <p className="auth-message is-error" role="alert">
+              <p id="login-error" className="auth-message is-error" role="alert">
                 {error}
               </p>
             )}
@@ -149,7 +154,7 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
 
           {!botMode && !invitation && (
             <>
-              <div className="auth-divider">or</div>
+              <div className="auth-divider" aria-hidden="true">or</div>
               <a
                 className="auth-alt"
                 href={TELEGRAM_BOT_URL}
@@ -158,6 +163,7 @@ function LoginPage({ onSuccess, onSwitchToSignup, notice, telegramMode, whatsapp
               >
                 <TelegramIcon />
                 Continue in Telegram
+                <ExternalLinkCue />
               </a>
             </>
           )}

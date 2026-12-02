@@ -72,7 +72,13 @@
   height: auto;
 }
 
-.finance-navbar-search input:focus {
+.finance-navbar-search:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.finance-navbar-search input:focus,
+.finance-navbar-search input:focus-visible {
   outline: none;
   box-shadow: none;
   border: none;
@@ -413,18 +419,18 @@
 }
 
 .finance-alert-card.is-warning {
-  border-color: #fca130;
-  background: #fff8eb;
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
 }
 
 .finance-alert-card.is-exceeded {
-  border-color: #df3312;
-  background: #fae3e1;
+  border-color: var(--error-border);
+  background: var(--error-bg);
 }
 
 .finance-alert-card.is-spike {
-  border-color: #0073bb;
-  background: #e3f2fd;
+  border-color: var(--notice-border);
+  background: var(--notice-bg);
 }
 
 .finance-form {
@@ -657,9 +663,13 @@
 
 .toggle-switch input {
   opacity: 0;
-  width: 0;
-  height: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   position: absolute;
+  inset: 0;
+  cursor: pointer;
+  z-index: 1;
 }
 
 .slider {
@@ -684,25 +694,35 @@
 }
 
 .toggle-switch input:checked + .slider {
-  background: var(--accent);
+  background: var(--btn-primary-bg);
 }
 
 .toggle-switch input:checked + .slider::before {
   transform: translateX(20px);
 }
 
+.toggle-switch input:focus-visible + .slider {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.toggle-switch input:disabled + .slider {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 /* Alert card states — dark-mode aware */
 .finance-alert-card.is-warning {
-  border-color: #fca130;
-  background: var(--warning-bg, #fff8eb);
+  border-color: var(--warning-border);
+  background: var(--warning-bg);
 }
 
 .finance-alert-card.is-exceeded {
-  border-color: #df3312;
-  background: var(--error-bg, #fae3e1);
+  border-color: var(--error-border);
+  background: var(--error-bg);
 }
 
 .finance-alert-card.is-spike {
-  border-color: #0073bb;
-  background: var(--notice-bg, #e3f2fd);
+  border-color: var(--notice-border);
+  background: var(--notice-bg);
 }

@@ -57,8 +57,8 @@ export default function InvitationPage({ token: accessToken, user, onSuccess, on
 
   if (!invitation) {
     return <AuthLayout signup onSwitch={() => navigate('/login')}>
-      <p className="auth-form-eyebrow">SPARK</p><h1 className="auth-title">Workspace invitation</h1>
-      <p className="auth-subtitle" role="status">{error || (!inviteToken ? 'Open the invitation link shared by your team.' : 'Checking your invitation…')}</p>
+      <p className="auth-form-eyebrow">SPARK</p><h1 id="auth-title" className="auth-title">Workspace invitation</h1>
+      <p className="auth-subtitle" role={error ? 'alert' : 'status'} aria-live="polite">{error || (!inviteToken ? 'Open the invitation link shared by your team.' : 'Checking your invitation…')}</p>
       <p className="auth-footer-note"><Link className="auth-link" to="/login">Back to sign in</Link></p>
     </AuthLayout>;
   }
@@ -66,10 +66,10 @@ export default function InvitationPage({ token: accessToken, user, onSuccess, on
   if (accessToken && user) {
     const wrongAccount = user.email?.toLowerCase() !== invitation.email;
     return <AuthLayout signup onSwitch={onSignOut}>
-      <p className="auth-form-eyebrow">SPARK</p><h1 className="auth-title">Join {invitation.organization_name}</h1>
+      <p className="auth-form-eyebrow">SPARK</p><h1 id="auth-title" className="auth-title">Join {invitation.organization_name}</h1>
       <p className="auth-subtitle">Invitation for {invitation.email} · {invitation.role}</p>
       {wrongAccount ? <>
-        <p className="auth-message is-notice">You are signed in as {user.email}. Use the invited account to continue.</p>
+        <p className="auth-message is-notice" role="status">You are signed in as {user.email}. Use the invited account to continue.</p>
         <button className="auth-submit" type="button" onClick={onSignOut}>Use another account</button>
       </> : <>
         {error && <p className="auth-message is-error" role="alert">{error}</p>}

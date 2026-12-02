@@ -3,6 +3,7 @@ import { Suspense, lazy, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import './App.css';
 import AppShell from './components/layout/app-shell';
+import { RouteAnnouncer } from './components/ui/accessibility';
 import { routeLoaders } from './app/route-loaders';
 import { post, restoreSession } from './services/http';
 import { endpoints, API_BASE_URL } from './services/endpoints';
@@ -552,7 +553,7 @@ function App() {
   );
 
   const dashboardContent = (
-    <Suspense fallback={<div className="card">Loading dashboard...</div>}>
+    <Suspense fallback={<div className="card" role="status" aria-live="polite">Loading dashboard...</div>}>
       <DashboardPage
         activeOrganizationId={activeOrganizationId}
         onSelectOrganization={handleSelectOrganization}
@@ -576,32 +577,55 @@ function App() {
     '/contact.html': <ContactPage />
   };
 
-  if(restoringSession)return <main role="status">Restoring your session...</main>;
+  const announcer = (
+    <RouteAnnouncer pathname={normalizedPathname} isAuthenticated={Boolean(token)} />
+  );
+
+  if (restoringSession) {
+    return (
+      <>
+        {announcer}
+        <main id="main-content" tabIndex={-1} className="app" role="status" aria-live="polite">
+          Restoring your session...
+        </main>
+      </>
+    );
+  }
+
   if (publicPageByPath[normalizedPathname]) {
     return (
-      <Suspense fallback={<main role="status">Loading...</main>}>
-        {publicPageByPath[normalizedPathname]}
-      </Suspense>
+      <>
+        {announcer}
+        <Suspense fallback={<main id="main-content" tabIndex={-1} role="status" aria-live="polite">Loading...</main>}>
+          {publicPageByPath[normalizedPathname]}
+        </Suspense>
+      </>
     );
   }
 
   if (normalizedPathname === '/invite') {
     return (
-      <main className="auth-shell">
-        <Suspense fallback={<div className="card" role="status">Loading invitation...</div>}>
-          <InvitationPage token={token} user={user}
-            onSuccess={result => { handleAuthSuccess(result); navigate('/dashboard', { replace: true }); }}
-            onSignOut={async() => { await handleLogout(); }} />
-        </Suspense>
-      </main>
+      <>
+        {announcer}
+        <div className="auth-shell">
+          <Suspense fallback={<main id="main-content" tabIndex={-1} className="app"><div className="card" role="status" aria-live="polite">Loading invitation...</div></main>}>
+            <InvitationPage token={token} user={user}
+              onSuccess={result => { handleAuthSuccess(result); navigate('/dashboard', { replace: true }); }}
+              onSignOut={async() => { await handleLogout(); }} />
+          </Suspense>
+        </div>
+      </>
     );
   }
 
   if (normalizedPathname === '/') {
     return (
-      <Suspense fallback={<main role="status">Loading...</main>}>
-        <LandingPage isAuthenticated={Boolean(token)} />
-      </Suspense>
+      <>
+        {announcer}
+        <Suspense fallback={<main id="main-content" tabIndex={-1} role="status" aria-live="polite">Loading...</main>}>
+          <LandingPage isAuthenticated={Boolean(token)} />
+        </Suspense>
+      </>
     );
   }
 
@@ -610,11 +634,14 @@ function App() {
   if (normalizedPathname === '/login' || normalizedPathname === '/signup') {
     if (token) return <Navigate replace to="/dashboard" />;
     return (
-      <main className={authShellClass}>
-        <Suspense fallback={<div className="card" role="status">Loading...</div>}>
-          {authContent}
-        </Suspense>
-      </main>
+      <>
+        {announcer}
+        <div className={authShellClass}>
+          <Suspense fallback={<main id="main-content" tabIndex={-1} className="app"><div className="card" role="status" aria-live="polite">Loading...</div></main>}>
+            {authContent}
+          </Suspense>
+        </div>
+      </>
     );
   }
 
@@ -631,7 +658,7 @@ function App() {
       contentWidth={userSettings.content_width}
       toggleTheme={toggleTheme}
     >
-      <Suspense fallback={<div className="card" role="status">Loading workspace...</div>}>
+      <Suspense fallback={<div className="card" role="status" aria-live="polite">Loading workspace...</div>}>
       <Routes>
         <Route path="/dashboard" element={dashboardContent} />
         <Route path="/telegram-login" element={dashboardContent} />
@@ -716,7 +743,7 @@ function App() {
   );
 
   const renderUnauthenticatedRoutes = () => (
-    <Suspense fallback={<div className="card" role="status">Loading...</div>}>
+    <Suspense fallback={<main id="main-content" tabIndex={-1} className="app"><div className="card" role="status" aria-live="polite">Loading...</div></main>}>
       <Routes>
         <Route path="/telegram-login" element={authContent} />
         <Route path="/whatsapp-login" element={authContent} />
@@ -727,9 +754,12 @@ function App() {
   );
 
   return (
-    <main className={isDashboardSurface ? 'app app-dashboard' : authShellClass}>
-      {token ? renderAuthenticatedRoutes() : renderUnauthenticatedRoutes()}
-    </main>
+    <>
+      {announcer}
+      <div className={isDashboardSurface ? 'app app-dashboard' : authShellClass}>
+        {token ? renderAuthenticatedRoutes() : renderUnauthenticatedRoutes()}
+      </div>
+    </>
   );
 }
 

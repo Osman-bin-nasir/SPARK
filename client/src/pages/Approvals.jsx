@@ -6,6 +6,7 @@ import { endpoints } from '../services/endpoints';
 import { pageCache } from '../services/page-cache';
 import { getStoredUser, getAccessToken } from '../services/session';
 import { markDashboardSnapshotStale } from '../features/dashboard/dashboard.cache';
+import { ConfirmDialog } from '../components/ui/accessibility';
 
 function getOrganizationPreferenceKey(userId) {
   return userId ? `spark.active-organization.${userId}` : '';
@@ -265,7 +266,7 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
   const confidenceValue = Number(activeTransaction?.document?.extraction_confidence ?? activeTransaction?.confidence_score ?? 0);
   const confidence = Number.isFinite(confidenceValue) ? Math.max(0, Math.min(1, confidenceValue)) : 0;
   const strokeDash = 282 - (282 * confidence);
-  const confidenceColor = confidence > 0.9 ? 'var(--accent-green)' : confidence > 0.7 ? '#eab308' : 'var(--accent-red)';
+  const confidenceColor = confidence > 0.9 ? 'var(--accent-green)' : confidence > 0.7 ? 'var(--accent-amber)' : 'var(--accent-red)';
   const extractedText = document?.extracted_text || document?.text_content || '';
 
   const updatePendingTransaction = (updatedTransaction) => {
@@ -399,7 +400,7 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
   if (!token) {
     return (
       <div className="premium-page-container" style={{ padding: '40px' }}>
-        <h2 style={{ margin: 0 }}>Sign in to review receipts.</h2>
+        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Sign in to review receipts.</h1>
       </div>
     );
   }
@@ -407,20 +408,20 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
   if (!organizationId) {
     return (
       <div className="premium-page-container" style={{ padding: '40px' }}>
-        <h2 style={{ margin: 0 }}>Select an organization to review receipts.</h2>
+        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Select an organization to review receipts.</h1>
       </div>
     );
   }
 
   if (loading && pending.length === 0) {
-    return <div className="premium-page-container" style={{ padding: '40px', color: 'var(--text-secondary)' }}>Loading pending approvals...</div>;
+    return <div className="premium-page-container" role="status" aria-live="polite" style={{ padding: '40px', color: 'var(--text-secondary)' }}>Loading pending approvals...</div>;
   }
 
   if (!loading && pageError && pending.length === 0) {
     return (
       <div className="premium-page-container" style={{ padding: '40px' }}>
-        <h2 style={{ margin: 0 }}>Approval queue unavailable</h2>
-        <p style={{ color: 'var(--accent-red)' }}>{pageError}</p>
+        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Approval queue unavailable</h1>
+        <p role="alert" style={{ color: 'var(--accent-red)' }}>{pageError}</p>
         <button type="button" onClick={fetchApprovals}>Retry approvals</button>
       </div>
     );
@@ -429,7 +430,7 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
   if (!loading && pending.length === 0) {
     return (
       <div className="premium-page-container" style={{ padding: '40px' }}>
-        <h2 style={{ margin: 0 }}>Inbox Zero!</h2>
+        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>Inbox Zero!</h1>
         <p style={{ color: 'var(--text-secondary)' }}>No receipts pending review.</p>
       </div>
     );
@@ -439,20 +440,13 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
     return null;
   }
 
+  const confidencePercent = Number(confidence * 100).toFixed(0);
+  const hasValidationError = feedback.tone === 'error';
+
   return (
     <div className="premium-page-container" style={{ padding: '0', display: 'flex', flexDirection: 'column', height: '100%' }}>
       <style>
         {`
-          .approval-toast-stack { position: fixed; top: 24px; right: 24px; z-index: 40; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
-          .approval-toast { width: min(360px, calc(100vw - 32px)); background: rgba(12, 18, 24, 0.96); border: 1px solid rgba(234, 179, 8, 0.24); border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); padding: 16px; display: grid; gap: 10px; pointer-events: auto; backdrop-filter: blur(16px); }
-          .approval-toast-title { margin: 0; color: #f8fafc; font-size: 0.98rem; font-weight: 700; }
-          .approval-toast-copy { margin: 0; color: #cbd5e1; font-size: 0.9rem; line-height: 1.5; }
-          .approval-toast-actions { display: flex; justify-content: flex-end; gap: 10px; }
-          .approval-toast-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid transparent; font-size: 0.88rem; font-weight: 600; line-height: 1.2; cursor: pointer; transition: all 150ms ease; }
-          .approval-toast-btn.cancel { background: transparent; color: #cbd5e1; border-color: rgba(148, 163, 184, 0.2); }
-          .approval-toast-btn.cancel:hover { background: rgba(148, 163, 184, 0.08); }
-          .approval-toast-btn.confirm { background: rgba(239, 68, 68, 0.16); color: #fecaca; border-color: rgba(239, 68, 68, 0.28); }
-          .approval-toast-btn.confirm:hover { background: rgba(239, 68, 68, 0.22); }
           .approvals-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
           .approvals-title { font-size: 1.5rem; font-weight: 600; margin: 0; }
           .approvals-subtitle { margin: 6px 0 0; color: var(--text-secondary); font-size: 0.9rem; }
@@ -467,18 +461,18 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
           .approvals-right { display: flex; flex-direction: column; gap: 24px; }
           .ocr-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 32px; position: relative; }
           .ocr-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; gap: 20px; }
-          .ocr-top-info h3 { margin: 0; font-size: 1.8rem; font-weight: 700; }
+          .ocr-top-info h2 { margin: 0; font-size: 1.8rem; font-weight: 700; }
           .ocr-top-info p { margin: 4px 0 0; color: var(--text-secondary); font-size: 0.95rem; }
-          .review-chip { margin-top: 12px; display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(234, 179, 8, 0.1); color: #eab308; border: 1px solid rgba(234, 179, 8, 0.2); }
+          .review-chip { margin-top: 12px; display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; background: var(--warning-bg); color: var(--warning-text); border: 1px solid var(--warning-border); }
           .confidence-ring { position: relative; width: 64px; height: 64px; flex-shrink: 0; }
           .confidence-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; }
           .ocr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
           .ocr-field { display: flex; flex-direction: column; gap: 6px; }
           .ocr-field label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); font-weight: 600; }
-          .ocr-field input { background: transparent; border: 1px solid var(--border); color: var(--text-primary); padding: 10px 14px; border-radius: 8px; font-size: 1rem; font-weight: 500; transition: border-color 150ms ease; }
-          .ocr-field input:focus { border-color: var(--accent-blue); outline: none; }
+          .ocr-field input { background: transparent; border: 1px solid var(--border-strong); color: var(--text-primary); padding: 10px 14px; border-radius: 8px; font-size: 1rem; font-weight: 500; transition: border-color 150ms ease; }
+          .ocr-field input:focus { border-color: var(--focus-ring); }
           .audit-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; flex: 1; display: flex; flex-direction: column; gap: 18px; }
-          .audit-card h4 { margin: 0; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+          .audit-card h3 { margin: 0; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
           .review-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
           .review-meta-item { display: grid; gap: 4px; }
           .review-meta-item span { color: var(--text-secondary); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
@@ -486,8 +480,8 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
           .ocr-text-block { margin: 0; max-height: 180px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: rgba(0,0,0,0.02); padding: 14px; color: var(--text-secondary); white-space: pre-wrap; font-family: monospace; font-size: 0.84rem; }
           .dark .ocr-text-block { background: rgba(255,255,255,0.02); }
           .feedback-banner { border-radius: 10px; padding: 12px 14px; font-size: 0.9rem; }
-          .feedback-banner.success { background: rgba(34, 197, 94, 0.12); color: var(--accent-green); border: 1px solid rgba(34, 197, 94, 0.18); }
-          .feedback-banner.error { background: rgba(239, 68, 68, 0.12); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.18); }
+          .feedback-banner.success { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border); }
+          .feedback-banner.error { background: var(--error-bg); color: var(--error-text); border: 1px solid var(--error-border); }
           .feedback-banner.muted { background: rgba(148, 163, 184, 0.08); color: var(--text-secondary); border: 1px solid var(--border); }
           .duplicate-actions { display: flex; justify-content: flex-start; }
           .btn-danger,
@@ -503,72 +497,83 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
             box-sizing: border-box;
             width: 100%;
           }
-          .btn-danger { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); color: #fca5a5; border-radius: 8px; font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: all 150ms ease; }
-          .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.35); color: #fecaca; }
+          .btn-danger { background: var(--error-bg); border: 1px solid var(--error-border); color: var(--error-text); border-radius: 8px; font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: all 150ms ease; }
+          .btn-danger:hover:not(:disabled) { background: var(--btn-danger-bg); border-color: var(--btn-danger-bg); color: #ffffff; }
           .approvals-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: auto; }
-          .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--text-primary); border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 150ms ease; }
-          .btn-secondary:hover:not(:disabled) { background: rgba(59, 130, 246, 0.08); border-color: rgba(59, 130, 246, 0.25); }
-          .btn-approve { background: linear-gradient(135deg, var(--accent-blue), #60a5fa); border: none; color: #fff; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease; box-shadow: var(--glow-shadow); }
-          .btn-approve:hover:not(:disabled) { transform: scale(0.98); box-shadow: 0 4px 20px rgba(59, 130, 246, 0.3); }
+          .btn-secondary { background: transparent; border: 1px solid var(--border-strong); color: var(--text-primary); border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 150ms ease; }
+          .btn-secondary:hover:not(:disabled) { background: rgba(59, 130, 246, 0.08); border-color: var(--accent-blue); color: var(--text-primary); }
+          .btn-approve { background: var(--btn-primary-bg); border: 1px solid transparent; color: #ffffff; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease; box-shadow: var(--glow-shadow); }
+          .btn-approve:hover:not(:disabled) { background: var(--btn-primary-hover); transform: scale(0.99); box-shadow: 0 4px 20px rgba(37, 99, 235, 0.3); }
           .btn-secondary:disabled, .btn-approve:disabled, .btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }
           .pagination-controls { display: flex; gap: 8px; align-items: center; }
-          .page-btn { background: var(--card); border: 1px solid var(--border); color: var(--text-primary); width: 32px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-          .page-btn:hover:not(:disabled) { background: var(--border); }
+          .page-btn { background: var(--card); border: 1px solid var(--border-strong); color: var(--text-primary); width: 36px; height: 36px; border-radius: 6px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+          .page-btn:hover:not(:disabled) { background: var(--border); color: var(--text-primary); }
           .page-btn:disabled { opacity: 0.5; cursor: not-allowed; }
           @media (max-width: 1024px) {
             .approvals-layout { grid-template-columns: 1fr; }
             .approvals-left { min-height: 360px; }
           }
           @media (max-width: 640px) {
-            .approval-toast-stack { top: auto; right: 16px; bottom: 16px; left: 16px; }
-            .approval-toast { width: 100%; }
             .ocr-grid, .review-meta, .approvals-actions { grid-template-columns: 1fr; }
             .ocr-card { padding: 24px; }
           }
         `}
       </style>
 
-      {toast ? (
-        <div className="approval-toast-stack" role="status" aria-live="polite">
-          <div className="approval-toast">
-            <p className="approval-toast-title">{toast.title}</p>
-            <p className="approval-toast-copy">{toast.message}</p>
-            <div className="approval-toast-actions">
-              <button className="approval-toast-btn cancel" type="button" onClick={() => setToast(null)}>
-                Cancel
-              </button>
-              <button className="approval-toast-btn confirm" type="button" onClick={handleRemoveDuplicate}>
-                {submittingAction === 'remove_duplicate' ? 'Removing...' : 'Remove'}
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <ConfirmDialog
+        open={Boolean(toast)}
+        title={toast?.title || 'Remove duplicate transaction?'}
+        message={toast?.message || 'This will delete the duplicate receipt from SPARK and cannot be undone.'}
+        confirmLabel={submittingAction === 'remove_duplicate' ? 'Removing...' : 'Remove'}
+        cancelLabel="Cancel"
+        tone="danger"
+        busy={submittingAction === 'remove_duplicate'}
+        onCancel={() => setToast(null)}
+        onConfirm={handleRemoveDuplicate}
+      />
 
       <div className="approvals-header">
         <div>
-          <h2 className="approvals-title">Pending Approvals <span>({totalPending})</span></h2>
+          <h1 className="approvals-title">Pending Approvals <span>({totalPending})</span></h1>
           <p className="approvals-subtitle">Review the extracted fields, save corrections if needed, then approve the transaction.</p>
         </div>
-        <div className="pagination-controls">
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginRight: '8px' }}>{(queuePage - 1) * 20 + currentIndex + 1} of {totalPending}</span>
-          <button className="page-btn" aria-label="Previous receipt" disabled={Boolean(submittingAction) || loading || (currentIndex === 0 && queuePage === 1)} onClick={() => currentIndex > 0 ? setCurrentIndex(currentIndex - 1) : setQueuePage(value => value - 1)}>&lt;</button>
-          <button className="page-btn" aria-label="Next receipt" disabled={Boolean(submittingAction) || loading || (queuePage - 1) * 20 + currentIndex + 1 >= totalPending} onClick={() => currentIndex < pending.length - 1 ? setCurrentIndex(currentIndex + 1) : setQueuePage(value => value + 1)}>&gt;</button>
-        </div>
+        <nav className="pagination-controls" aria-label="Approval queue navigation">
+          <span aria-live="polite" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginRight: '8px' }}>
+            {(queuePage - 1) * 20 + currentIndex + 1} of {totalPending}
+          </span>
+          <button
+            type="button"
+            className="page-btn"
+            aria-label="Previous receipt"
+            disabled={Boolean(submittingAction) || loading || (currentIndex === 0 && queuePage === 1)}
+            onClick={() => currentIndex > 0 ? setCurrentIndex(currentIndex - 1) : setQueuePage(value => value - 1)}
+          >
+            <span aria-hidden="true">&lt;</span>
+          </button>
+          <button
+            type="button"
+            className="page-btn"
+            aria-label="Next receipt"
+            disabled={Boolean(submittingAction) || loading || (queuePage - 1) * 20 + currentIndex + 1 >= totalPending}
+            onClick={() => currentIndex < pending.length - 1 ? setCurrentIndex(currentIndex + 1) : setQueuePage(value => value + 1)}
+          >
+            <span aria-hidden="true">&gt;</span>
+          </button>
+        </nav>
       </div>
 
-      {pageError && <p role="alert">{pageError}</p>}
+      {pageError && <p className="error" role="alert" style={{ marginBottom: '16px' }}>{pageError}</p>}
       <div className="approvals-layout">
-        <div className="approvals-left">
+        <section className="approvals-left" aria-label="Receipt document preview">
           <div className="document-preview">
             {loadingPreview ? (
-              <div className="document-preview-empty">
+              <div className="document-preview-empty" role="status" aria-live="polite">
                 <span>Loading receipt preview...</span>
               </div>
             ) : document?.storage_kind === 'inline_text' ? (
               <pre className="document-preview-text">{extractedText || 'No extracted text available.'}</pre>
             ) : previewError ? (
-              <div className="document-preview-empty">
+              <div className="document-preview-empty" role="alert">
                 <span style={{ color: 'var(--accent-red)' }}>{previewError}</span>
               </div>
             ) : previewUrl && document?.file_type?.startsWith('image/') ? (
@@ -586,49 +591,79 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
               </div>
             )}
           </div>
-        </div>
+        </section>
 
         <div className="approvals-right">
-          <div className="ocr-card">
+          <section className="ocr-card" aria-label="Extracted transaction details">
             <div className="ocr-header">
               <div className="ocr-top-info">
-                <h3>${Number(activeTransaction.amount).toFixed(2)}</h3>
+                <h2>${Number(activeTransaction.amount).toFixed(2)}</h2>
                 <p>{activeTransaction.vendor}</p>
                 <span className="review-chip">Pending Review</span>
               </div>
-              <div className="confidence-ring">
-                <svg viewBox="0 0 100 100" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
+              <div
+                className="confidence-ring"
+                role="img"
+                aria-label={`Extraction confidence: ${confidencePercent}%`}
+              >
+                <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false" style={{ width: '100%', height: '100%', transform: 'rotate(-90deg)' }}>
                   <circle cx="50" cy="50" r="45" fill="none" stroke="var(--border)" strokeWidth="8" />
                   <circle cx="50" cy="50" r="45" fill="none" stroke={confidenceColor} strokeWidth="8" strokeDasharray="282" strokeDashoffset={strokeDash} style={{ transition: 'stroke-dashoffset 1s ease' }} />
                 </svg>
-                <div className="confidence-text" style={{ color: confidenceColor }}>
-                  {Number(confidence * 100).toFixed(0)}%
+                <div className="confidence-text" aria-hidden="true" style={{ color: confidenceColor }}>
+                  {confidencePercent}%
                 </div>
               </div>
             </div>
 
             <div className="ocr-grid">
               <div className="ocr-field">
-                <label>Merchant</label>
-                <input type="text" value={form.vendor} onChange={(event) => updateFormField('vendor', event.target.value)} />
+                <label htmlFor="approval-vendor">Merchant</label>
+                <input
+                  id="approval-vendor"
+                  type="text"
+                  value={form.vendor}
+                  aria-invalid={hasValidationError && !form.vendor.trim()}
+                  onChange={(event) => updateFormField('vendor', event.target.value)}
+                />
               </div>
               <div className="ocr-field">
-                <label>Date</label>
-                <input type="date" value={form.transaction_date} onChange={(event) => updateFormField('transaction_date', event.target.value)} />
+                <label htmlFor="approval-date">Date</label>
+                <input
+                  id="approval-date"
+                  type="date"
+                  value={form.transaction_date}
+                  aria-invalid={hasValidationError && (!form.transaction_date || Number.isNaN(Date.parse(form.transaction_date)))}
+                  onChange={(event) => updateFormField('transaction_date', event.target.value)}
+                />
               </div>
               <div className="ocr-field">
-                <label>Amount</label>
-                <input type="number" min="0" step="0.01" value={form.amount} onChange={(event) => updateFormField('amount', event.target.value)} />
+                <label htmlFor="approval-amount">Amount</label>
+                <input
+                  id="approval-amount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.amount}
+                  aria-invalid={hasValidationError && (!Number.isFinite(Number(form.amount)) || Number(form.amount) <= 0)}
+                  onChange={(event) => updateFormField('amount', event.target.value)}
+                />
               </div>
               <div className="ocr-field">
-                <label>Category</label>
-                <input type="text" value={form.category} onChange={(event) => updateFormField('category', event.target.value)} />
+                <label htmlFor="approval-category">Category</label>
+                <input
+                  id="approval-category"
+                  type="text"
+                  value={form.category}
+                  aria-invalid={hasValidationError && !form.category.trim()}
+                  onChange={(event) => updateFormField('category', event.target.value)}
+                />
               </div>
             </div>
-          </div>
+          </section>
 
-          <div className="audit-card">
-            <h4>Review Context</h4>
+          <section className="audit-card" aria-labelledby="approval-context-heading">
+            <h3 id="approval-context-heading">Review Context</h3>
 
             <div className="review-meta">
               <div className="review-meta-item">
@@ -650,33 +685,37 @@ export default function ApprovalsPage({ activeOrganizationId, token: tokenProp, 
             </div>
 
             <div>
-              <h4 style={{ marginBottom: '12px' }}>Extracted Text</h4>
+              <h3 style={{ marginBottom: '12px' }}>Extracted Text</h3>
               <pre className="ocr-text-block">{extractedText || 'No extracted text available for this document yet.'}</pre>
             </div>
 
             {feedback.text ? (
-              <div className={`feedback-banner ${feedback.tone}`}>
+              <div
+                className={`feedback-banner ${feedback.tone}`}
+                role={feedback.tone === 'error' ? 'alert' : 'status'}
+                aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'}
+              >
                 {feedback.text}
               </div>
             ) : null}
 
             {activeTransaction.duplicate_score > 0.8 ? (
               <div className="duplicate-actions">
-                <button className="btn-danger" disabled={submittingAction !== '' || !canReview} onClick={confirmRemoveDuplicate}>
+                <button type="button" className="btn-danger" disabled={submittingAction !== '' || !canReview} onClick={confirmRemoveDuplicate}>
                   Remove Duplicate
                 </button>
               </div>
             ) : null}
 
             <div className="approvals-actions">
-              <button className="btn-secondary" disabled={submittingAction !== '' || !canReview} onClick={handleSaveChanges}>
+              <button type="button" className="btn-secondary" disabled={submittingAction !== '' || !canReview} onClick={handleSaveChanges}>
                 {submittingAction === 'save' ? 'Saving...' : 'Save Changes'}
               </button>
-              <button className="btn-approve" disabled={submittingAction !== '' || !canReview} onClick={handleApprove}>
+              <button type="button" className="btn-approve" disabled={submittingAction !== '' || !canReview} onClick={handleApprove}>
                 {submittingAction === 'approve' ? 'Approving...' : 'Approve'}
               </button>
             </div>
-          </div>
+          </section>
         </div>
       </div>
     </div>

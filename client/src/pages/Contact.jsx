@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import PublicPageShell, { LegalSection } from './legal/public-page-shell';
+import { ExternalLinkCue } from '../components/ui/accessibility';
 
 const updatedAt = 'April 17, 2026';
 
@@ -74,6 +75,7 @@ export default function ContactPage() {
           className="inline-flex items-center rounded-md border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-800 transition hover:border-blue-300 hover:bg-blue-50 hover:text-slate-950"
         >
           Open Google Account Permissions
+          <ExternalLinkCue />
         </a>
       </LegalSection>
 

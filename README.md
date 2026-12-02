@@ -79,6 +79,12 @@ Startups often operate in a spreadsheet-heavy financial environment where tracki
 * **Efficient Scheduling**: New work wakes the queue immediately. Due-time timers and an hourly recovery check replace five-second database polling. Sheets updates are grouped per workspace, and completed queue payloads are cleared after seven days while preserving dedupe keys and unfinished jobs.
 * **Single API Process by Default**: The API runs automation and cleanup; a separate worker is optional. Telegram, Twilio, Groq, OCR.space, and Google remain direct API integrations.
 
+### 7. Web Accessibility Standards (WCAG 2.1 AA)
+* **Color Contrast & High-Contrast Support**: Light and dark theme CSS tokens are verified to meet WCAG 2.1 AA contrast thresholds (≥ 4.5:1 for normal text and button labels, ≥ 3.0:1 for UI components), with `forced-colors` mode styling for Windows High Contrast users.
+* **Keyboard Navigation & Focus Management**: Full keyboard operability across navigation, dropdown menus (`ArrowUp`/`ArrowDown`/`Home`/`End`/`Escape`), reporting tabs (`role="tablist"` with roving `tabIndex`), accessible skip links (`Skip to main content`), visible `:focus-visible` outlines, and native `<dialog role="alertdialog">` confirmations with focus trapping and restoration.
+* **Semantic Landmarks & Dynamic Announcements**: Proper top-level `<header>`, `<nav>`, `<main id="main-content">`, and `<footer>` landmarks across public, auth, and workspace views, per-route `document.title` updates, and polite `aria-live` status/error announcements.
+* **Screen-Reader Data & Motion Preferences**: Associated form labels, `role="switch"` toggles, `role="progressbar"` indicators, screen-reader-accessible data tables backing Recharts visualizations, external-link new-tab cues, and global `prefers-reduced-motion` support alongside the in-app Reduce Motion preference.
+
 ---
 
 ## Technology Stack
@@ -97,7 +103,8 @@ Startups often operate in a spreadsheet-heavy financial environment where tracki
 * **Build System**: Vite
 * **Styling**: Tailwind CSS (v4) with vanilla CSS components
 * **Routing**: React Router DOM (v7)
-* **Data Visualization**: Recharts (v3)
+* **Data Visualization**: Recharts (v3) with accessible table fallbacks
+* **Accessibility**: WCAG 2.1 AA compliance verified by automated contrast and markup regression tests (`client/tests/accessibility.test.js`)
 
 ---
 

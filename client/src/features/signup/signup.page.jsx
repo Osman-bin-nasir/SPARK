@@ -81,7 +81,7 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
   return (
     <AuthLayout signup onSwitch={onSwitchToLogin}>
           <p className="auth-form-eyebrow">{eyebrow}</p>
-          <h2 className="auth-title" id="auth-title">{title}</h2>
+          <h1 className="auth-title" id="auth-title">{title}</h1>
           <p className="auth-subtitle">{subtitle}</p>
 
           {notice && (
@@ -90,12 +90,12 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
             </p>
           )}
 
-          <form className="auth-form" onSubmit={handleSubmit}>
+          <form className="auth-form" onSubmit={handleSubmit} aria-busy={loading}>
             {createsWorkspace && <div className="auth-field">
               <label className="auth-label" htmlFor="signup-workspace">Workspace name</label>
               <div className="auth-input-wrap"><input className="auth-input" id="signup-workspace" name="organization_name"
                 value={workspaceName} onChange={event => setWorkspaceName(event.target.value)} placeholder="Your company or team"
-                maxLength={120} required /></div>
+                maxLength={120} aria-invalid={Boolean(error)} required /></div>
             </div>}
             <div className="auth-field">
               <label className="auth-label" htmlFor="signup-email">Work email</label>
@@ -112,6 +112,8 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
                   autoComplete="email"
                   autoCapitalize="none"
                   spellCheck="false"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'signup-error' : undefined}
                   required
                 />
               </div>
@@ -130,6 +132,8 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
                   placeholder="At least 8 characters"
                   autoComplete="new-password"
                   minLength={8}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'signup-password-hint signup-error' : 'signup-password-hint'}
                   required
                 />
                 <button
@@ -142,11 +146,11 @@ function SignupPage({ onSuccess, onSwitchToLogin, notice, telegramMode, whatsapp
                   {showPassword ? <EyeOffIcon /> : <EyeIcon />}
                 </button>
               </div>
-              <span className="auth-hint">Use 8 or more characters.</span>
+              <span id="signup-password-hint" className="auth-hint">Use 8 or more characters.</span>
             </div>
 
             {error && (
-              <p className="auth-message is-error" role="alert">
+              <p id="signup-error" className="auth-message is-error" role="alert">
                 {error}
               </p>
             )}

@@ -13,29 +13,36 @@ const NAV_ITEMS = [
   { to: '/settings', label: 'Settings' },
 ];
 
-export default function Sidebar({ onNavigate }) {
+export default function Sidebar({ onNavigate, navLabel = 'Workspace navigation' }) {
   const linkClass = ({ isActive }) =>
     `sidebar-link ${isActive ? 'is-active' : ''}`;
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" aria-label={navLabel}>
       <div className="sidebar-header">
         <div className="sidebar-brand">SPARK</div>
       </div>
-      <nav className="sidebar-nav" aria-label="Workspace pages" onClick={event => {
-        if (event.target.closest('a')) onNavigate?.();
-      }}>
-        {NAV_ITEMS.map(({ to, label }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className={linkClass}
-            onMouseEnter={() => prefetchRoute(to)}
-            onFocus={() => prefetchRoute(to)}
-          >
-            {label}
-          </NavLink>
-        ))}
+      <nav
+        className="sidebar-nav"
+        aria-label={navLabel}
+        onClick={(event) => {
+          if (event.target.closest('a')) onNavigate?.();
+        }}
+      >
+        <ul className="sidebar-nav-list">
+          {NAV_ITEMS.map(({ to, label }) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                className={linkClass}
+                onMouseEnter={() => prefetchRoute(to)}
+                onFocus={() => prefetchRoute(to)}
+              >
+                {label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
       </nav>
     </aside>
   );

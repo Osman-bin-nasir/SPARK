@@ -1,5 +1,6 @@
 import { deferEffect } from '../lib/defer-effect';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { post, get } from '../services/http';
 import { endpoints } from '../services/endpoints';
 import { pageCache } from '../services/page-cache';
@@ -10,9 +11,27 @@ const INCOME_CATEGORIES = ['funding', 'revenue', 'grant', 'loan', 'other_income'
 const EXPENSE_CATEGORIES = ['software', 'cloud', 'payroll', 'marketing', 'office', 'travel', 'legal', 'hardware', 'other'];
 
 const TYPE_META = {
-  income: { label: 'Income / Funding', color: '#22c55e', bg: 'rgba(34,197,94,0.1)', border: 'rgba(34,197,94,0.25)' },
-  expense: { label: 'Expense', color: '#ef4444', bg: 'rgba(239,68,68,0.1)', border: 'rgba(239,68,68,0.25)' },
-  salary: { label: 'Salary / Payroll', color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)', border: 'rgba(139,92,246,0.25)' },
+  income: {
+    label: 'Income / Funding',
+    color: 'var(--accent-green)',
+    buttonBg: 'var(--btn-success-bg)',
+    bg: 'var(--success-bg)',
+    border: 'var(--success-border)'
+  },
+  expense: {
+    label: 'Expense',
+    color: 'var(--accent-red)',
+    buttonBg: 'var(--btn-danger-bg)',
+    bg: 'var(--error-bg)',
+    border: 'var(--error-border)'
+  },
+  salary: {
+    label: 'Salary / Payroll',
+    color: 'var(--accent-purple)',
+    buttonBg: 'var(--btn-purple-bg)',
+    bg: 'rgba(109, 40, 217, 0.12)',
+    border: 'rgba(109, 40, 217, 0.35)'
+  },
 };
 
 const currencyFormatter = new Intl.NumberFormat('en-US', {
@@ -384,7 +403,7 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
       pageCache.bustNs('analytics');
       pageCache.bustNs('insights');
       markDashboardSnapshotStale(organizationId);
-      setNotice(`✓ Entry recorded: ${form.vendor} — ${formatCurrency(form.amount)}`);
+      setNotice(`Entry recorded: ${form.vendor} — ${formatCurrency(form.amount)}`);
       setForm({ ...createEmptyForm(), transaction_type: form.transaction_type });
       fetchRecent(true);
     } catch (err) {
@@ -414,21 +433,21 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
     <div className="premium-page-container">
       {/* Header */}
       <div style={{ marginBottom: '32px' }}>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 600, margin: '0 0 6px 0' }}>Record Entry</h2>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 600, margin: '0 0 6px 0' }}>Record Entry</h1>
         <p style={{ color: 'var(--text-secondary)', margin: 0, fontSize: '0.9rem' }}>
           Manually log income, funding rounds, or business expenses directly into your ledger.
         </p>
       </div>
 
       {/* Quick Stats Row */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '28px' }}>
+      <section aria-label="Recent cash flow summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '28px' }}>
         {[
-          { label: 'Recent Income', value: formatCurrency(incomeTotal), color: '#22c55e', icon: '↑' },
-          { label: 'Recent Expense', value: formatCurrency(expenseTotal), color: '#ef4444', icon: '↓' },
-          { label: 'Net (Page)', value: formatCurrency(incomeTotal - expenseTotal), color: incomeTotal >= expenseTotal ? '#22c55e' : '#ef4444', icon: '≈' },
+          { label: 'Recent Income', value: formatCurrency(incomeTotal), color: 'var(--accent-green)', bg: 'var(--success-bg)', icon: '↑' },
+          { label: 'Recent Expense', value: formatCurrency(expenseTotal), color: 'var(--accent-red)', bg: 'var(--error-bg)', icon: '↓' },
+          { label: 'Net (Page)', value: formatCurrency(incomeTotal - expenseTotal), color: incomeTotal >= expenseTotal ? 'var(--accent-green)' : 'var(--accent-red)', bg: incomeTotal >= expenseTotal ? 'var(--success-bg)' : 'var(--error-bg)', icon: '≈' },
         ].map(s => (
           <div key={s.label} className="premium-card" style={{ padding: '20px 24px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: `${s.color}18`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', color: s.color, flexShrink: 0 }}>
+            <div aria-hidden="true" style={{ width: '40px', height: '40px', borderRadius: '10px', background: s.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', color: s.color, flexShrink: 0 }}>
               {s.icon}
             </div>
             <div>
@@ -437,27 +456,31 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
             </div>
           </div>
         ))}
-      </div>
+      </section>
 
-      <div className="premium-card" style={{ marginBottom: '28px' }}>
+      <section className="premium-card" aria-labelledby="finance-search-heading" style={{ marginBottom: '28px' }}>
         <div className="premium-card-header">
-          <h3 className="premium-card-title">Finance Search</h3>
+          <h2 id="finance-search-heading" className="premium-card-title">Finance Search</h2>
         </div>
         <div style={{ padding: '24px' }}>
           <p style={{ margin: '0 0 16px', color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
             Ask in plain English. This now sends your full prompt to the backend planner, which decides whether to run a summary, comparison, lookup, or grounded search against the new AI endpoints.
           </p>
 
-          <form onSubmit={handleFinanceSearch} style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <form role="search" aria-label="Finance search" onSubmit={handleFinanceSearch} style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <label htmlFor="finance-search-input" className="sr-only">
+              Ask a question about your finances
+            </label>
             <input
-              type="text"
+              id="finance-search-input"
+              type="search"
               value={financeQuestion}
               onChange={(event) => {
                 setFinanceQuestion(event.target.value);
                 setFinanceSearchError('');
               }}
               placeholder="e.g. how much did we spend on adobe systems"
-              style={{ ...inputStyle, flex: '1 1 420px' }}
+              style={{ ...inputStyle, flex: '1 1 260px', minWidth: 0 }}
             />
             <button
               type="submit"
@@ -469,13 +492,19 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
           </form>
 
           {financeSearchError && (
-            <div style={{ marginTop: '16px', padding: '12px 14px', borderRadius: '7px', background: 'var(--error-bg, rgba(239,68,68,0.1))', border: '1px solid var(--error-border, rgba(239,68,68,0.3))', color: 'var(--error-text, #ef4444)', fontSize: '0.875rem' }}>
+            <div role="alert" style={{ marginTop: '16px', padding: '12px 14px', borderRadius: '7px', background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error-text)', fontSize: '0.875rem' }}>
               {financeSearchError}
             </div>
           )}
 
+          {financeSearchLoading && (
+            <div role="status" aria-live="polite" style={{ marginTop: '16px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              Searching financial records…
+            </div>
+          )}
+
           {financeSearchResult && !financeSearchLoading && (
-            <div style={{ marginTop: '18px', display: 'grid', gap: '16px' }}>
+            <div aria-live="polite" style={{ marginTop: '18px', display: 'grid', gap: '16px' }}>
               <div style={{ padding: '16px 18px', borderRadius: '12px', border: '1px solid var(--border)', background: 'var(--panel-soft)' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
                   <span style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
@@ -497,7 +526,7 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
                           padding: '6px 10px',
                           borderRadius: '999px',
                           border: '1px solid var(--border)',
-                          background: 'rgba(255,255,255,0.45)',
+                          background: 'var(--card)',
                           fontSize: '0.78rem',
                           color: 'var(--text-secondary)'
                         }}
@@ -509,7 +538,7 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
                 ) : null}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '12px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
                 {financeStatCards.map((card) => (
                   <div key={card.label} className="premium-card" style={{ padding: '16px 18px' }}>
                     <div style={{ fontSize: '0.74rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--text-secondary)', marginBottom: '6px' }}>
@@ -601,42 +630,43 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', gap: '24px', alignItems: 'start' }}>
         {/* Entry Form Card */}
-        <div className="premium-card">
+        <section className="premium-card" aria-labelledby="finance-new-entry-heading">
           <div className="premium-card-header">
-            <h3 className="premium-card-title">New Entry</h3>
+            <h2 id="finance-new-entry-heading" className="premium-card-title">New Entry</h2>
           </div>
           <div style={{ padding: '24px' }}>
             {notice && (
-              <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '7px', background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.3)', color: '#22c55e', fontSize: '0.875rem' }}>
+              <div role="status" aria-live="polite" style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '7px', background: 'var(--success-bg)', border: '1px solid var(--success-border)', color: 'var(--success-text)', fontSize: '0.875rem' }}>
                 {notice}
               </div>
             )}
             {error && (
-              <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '7px', background: 'var(--error-bg, rgba(239,68,68,0.1))', border: '1px solid var(--error-border, rgba(239,68,68,0.3))', color: 'var(--error-text, #ef4444)', fontSize: '0.875rem' }}>
+              <div role="alert" style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '7px', background: 'var(--error-bg)', border: '1px solid var(--error-border)', color: 'var(--error-text)', fontSize: '0.875rem' }}>
                 {error}
               </div>
             )}
 
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               {/* Type Selector */}
-              <div>
-                <label style={labelStyle}>Entry Type</label>
+              <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend style={labelStyle}>Entry Type</legend>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                   {Object.entries(TYPE_META).map(([type, m]) => (
                     <button
                       key={type}
                       type="button"
+                      aria-pressed={form.transaction_type === type}
                       onClick={() => handleFieldChange('transaction_type', type)}
                       style={{
                         height: '40px',
                         borderRadius: '7px',
                         fontSize: '0.8rem',
                         fontWeight: 600,
-                        border: `1px solid ${form.transaction_type === type ? m.color : 'var(--border-strong)'}`,
+                        border: `1px solid ${form.transaction_type === type ? m.border : 'var(--border-strong)'}`,
                         background: form.transaction_type === type ? m.bg : 'transparent',
                         color: form.transaction_type === type ? m.color : 'var(--text-secondary)',
                         cursor: 'pointer',
@@ -647,14 +677,15 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
                     </button>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
               {/* Amount */}
               <div>
-                <label style={labelStyle}>Amount (USD)</label>
+                <label htmlFor="finance-entry-amount" style={labelStyle}>Amount (USD)</label>
                 <div style={{ position: 'relative' }}>
-                  <span style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>$</span>
+                  <span aria-hidden="true" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)', fontSize: '0.95rem' }}>$</span>
                   <input
+                    id="finance-entry-amount"
                     type="number"
                     min="0.01"
                     step="0.01"
@@ -669,10 +700,11 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
 
               {/* Source / Vendor */}
               <div>
-                <label style={labelStyle}>
+                <label htmlFor="finance-entry-vendor" style={labelStyle}>
                   {form.transaction_type === 'income' ? 'Source / Investor' : 'Vendor / Recipient'}
                 </label>
                 <input
+                  id="finance-entry-vendor"
                   type="text"
                   placeholder={form.transaction_type === 'income' ? 'e.g. Sequoia Capital, Stripe Revenue' : 'e.g. AWS, Notion, Figma'}
                   value={form.vendor}
@@ -684,8 +716,9 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
 
               {/* Category */}
               <div>
-                <label style={labelStyle}>Category</label>
+                <label htmlFor="finance-entry-category" style={labelStyle}>Category</label>
                 <select
+                  id="finance-entry-category"
                   value={form.category}
                   onChange={e => handleFieldChange('category', e.target.value)}
                   style={{ ...inputStyle, width: '100%', textTransform: 'capitalize' }}
@@ -698,8 +731,9 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
 
               {/* Date */}
               <div>
-                <label style={labelStyle}>Date</label>
+                <label htmlFor="finance-entry-date" style={labelStyle}>Date</label>
                 <input
+                  id="finance-entry-date"
                   type="date"
                   value={form.transaction_date}
                   onChange={e => handleFieldChange('transaction_date', e.target.value)}
@@ -717,7 +751,7 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
                   borderRadius: '8px',
                   fontWeight: 600,
                   fontSize: '0.9rem',
-                  background: meta.color,
+                  background: meta.buttonBg,
                   border: 'none',
                   color: '#fff',
                   cursor: submitting ? 'not-allowed' : 'pointer',
@@ -729,21 +763,22 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
               </button>
             </form>
           </div>
-        </div>
+        </section>
 
         {/* Recent Entries Card */}
-        <div className="premium-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <section className="premium-card" aria-labelledby="finance-recent-heading" style={{ padding: 0, overflow: 'hidden' }}>
           <div className="premium-card-header">
-            <h3 className="premium-card-title">Recent Entries</h3>
+            <h2 id="finance-recent-heading" className="premium-card-title">Recent Entries</h2>
           </div>
 
           {loadingRecent ? (
-            <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-              <svg style={{ animation: 'spin 1s linear infinite' }} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+            <div role="status" aria-live="polite" style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+              <svg aria-hidden="true" focusable="false" style={{ animation: 'spin 1s linear infinite' }} width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 11-6.219-8.56"/></svg>
+              <span className="sr-only">Loading recent entries...</span>
             </div>
           ) : recent.length === 0 ? (
             <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-              No entries yet. Record your first one  →
+              No entries yet. Record your first one.
             </div>
           ) : (
             <div>
@@ -765,7 +800,7 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
                     onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                   >
                     {/* Type dot */}
-                    <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: m.color, flexShrink: 0 }} />
+                    <div aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '50%', background: m.color, flexShrink: 0 }} />
 
                     {/* Info */}
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -791,11 +826,11 @@ export default function FinancePage({ activeOrganizationId, token: tokenProp, us
           )}
 
           <div style={{ padding: '12px 22px', borderTop: '1px solid var(--border)', background: 'var(--panel-soft)' }}>
-            <a href="/transactions" style={{ fontSize: '0.82rem', color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>
-              View all transactions →
-            </a>
+            <Link to="/transactions" className="legal-link" style={{ fontSize: '0.85rem', fontWeight: 500 }}>
+              View all transactions <span aria-hidden="true">→</span>
+            </Link>
           </div>
-        </div>
+        </section>
       </div>
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -821,6 +856,5 @@ const inputStyle = {
   color: 'var(--text)',
   padding: '0 14px',
   fontSize: '0.9rem',
-  outline: 'none',
   transition: 'border-color 0.15s',
 };
