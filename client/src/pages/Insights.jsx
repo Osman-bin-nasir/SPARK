@@ -42,7 +42,7 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
   const insightsRequest = useRef(null);
 
   // Fetch settings & members
-  const fetchConfig = useCallback(async () => {
+  const fetchConfig = useCallback(async ({ silent = false } = {}) => {
     configRequest.current?.abort();
     const controller = new AbortController();
     configRequest.current = controller;
@@ -65,15 +65,15 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
     }
 
     try {
-      if (!cachedConfig) setLoadingConfig(true);
-      setConfigError('');
+      if (!cachedConfig && !silent) setLoadingConfig(true);
+      if (!silent) setConfigError('');
       const result = await get(endpoints.organizationsTeam, { ...authHeaders, signal: controller.signal });
       if (controller.signal.aborted) return;
       pageCache.set('insights_config', activeOrganizationId, result);
       setOrgInfo(result.organization || null);
       setMembers(result.members || []);
     } catch (err) {
-      if (!controller.signal.aborted && err.name !== 'AbortError' && !cachedConfig) {
+      if (!controller.signal.aborted && err.name !== 'AbortError' && !cachedConfig && !silent) {
         setConfigError(err.message || 'Failed to load organization settings.');
       }
     } finally {
@@ -151,6 +151,7 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
       }));
       pageCache.bust('insights_config', activeOrganizationId);
       pageCache.bust('team', activeOrganizationId);
+      void fetchConfig({ silent: true });
       setNotice('AI Insights configuration saved.');
       setTimeout(() => setNotice(''), 3000);
     } catch (err) {
@@ -176,6 +177,7 @@ export default function InsightsPage({ activeOrganizationId, token, user }) {
       );
       pageCache.bust('insights_config', activeOrganizationId);
       pageCache.bust('team', activeOrganizationId);
+      void fetchConfig({ silent: true });
     } catch (err) {
       setConfigError(err.message || 'Failed to update recipient preference.');
     } finally {
