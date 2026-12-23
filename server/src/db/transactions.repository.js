@@ -879,7 +879,9 @@ async function findTransactionsByIds({ organizationId, transactionIds }, client 
      LEFT JOIN vendors v ON t.vendor_id = v.id
      LEFT JOIN approvals a ON a.transaction_id = t.id
      WHERE t.organization_id = $1
-       AND t.id = ANY($2::uuid[])`,
+       AND t.id = ANY($2::uuid[])
+     ORDER BY t.id ASC
+     FOR UPDATE OF t`,
     [organizationId, transactionIds]
   );
 
@@ -946,7 +948,7 @@ async function listTransactionsForExport(
             t.vendor_id,
             t.transaction_type,
             t.category,
-            t.transaction_date,
+            t.transaction_date::text AS transaction_date,
             t.confidence_score,
             t.duplicate_of_transaction_id,
             t.duplicate_score,

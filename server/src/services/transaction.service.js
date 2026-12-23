@@ -29,8 +29,24 @@ function parsePositiveInteger(value, fallback) {
 }
 
 function validateDate(value, fieldName) {
-  if (!value || Number.isNaN(Date.parse(value))) {
+  const normalized = typeof value === 'string' ? value.trim() : '';
+  if (!normalized || Number.isNaN(Date.parse(normalized))) {
     throw new HttpError(400, `${fieldName} must be a valid date`);
+  }
+
+  const isoDateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
+  if (isoDateMatch) {
+    const year = Number(isoDateMatch[1]);
+    const month = Number(isoDateMatch[2]);
+    const day = Number(isoDateMatch[3]);
+    const utcDate = new Date(Date.UTC(year, month - 1, day));
+    if (
+      utcDate.getUTCFullYear() !== year
+      || utcDate.getUTCMonth() + 1 !== month
+      || utcDate.getUTCDate() !== day
+    ) {
+      throw new HttpError(400, `${fieldName} must be a valid calendar date`);
+    }
   }
 }
 
@@ -270,7 +286,7 @@ function validateBulkPayload(payload) {
   const seen = new Set();
 
   for (const rawId of body.ids) {
-    const id = String(rawId || '').trim();
+    const id = String(rawId || '').trim().toLowerCase();
     if (!UUID_PATTERN.test(id)) {
       throw new HttpError(400, `Invalid transaction id: ${rawId}`);
     }

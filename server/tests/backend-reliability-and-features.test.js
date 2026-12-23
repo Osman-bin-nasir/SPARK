@@ -181,6 +181,9 @@ test('errorHandler maps PostgreSQL syntax/timeout errors and includes request_id
   const invalidDate = runHandler({ code: '22007', message: 'invalid input syntax for type date' });
   assert.equal(invalidDate.statusCode, 400);
 
+  const dateOverflow = runHandler({ code: '22008', message: 'date/time field value out of range' });
+  assert.equal(dateOverflow.statusCode, 400);
+
   const timeout = runHandler({ code: '57014', message: 'canceling statement due to statement timeout' });
   assert.equal(timeout.statusCode, 503);
   assert.equal(timeout.body.request_id, 'req-42');
@@ -254,6 +257,8 @@ test('listTransactions and exportTransactionsCsv reject invalid filter query par
     { status: 'bogus' },
     { transaction_type: 'crypto' },
     { start_date: 'not-a-date' },
+    { start_date: '2026-02-30' },
+    { end_date: '2026-04-31' },
     { end_date: '2026-99-99' },
     { start_date: '2026-12-20', end_date: '2026-12-01' }
   ]) {
@@ -336,11 +341,11 @@ test('PostgreSQL integration: deleteTransaction, LIKE escaping, CSV export, and 
   const { rows: afterFailedBulk } = await db.query('SELECT status FROM transactions WHERE id = $1', [tx1]);
   assert.equal(afterFailedBulk[0].status, 'pending_review');
 
-  // 3. Atomic bulk approve updates status, creates approvals, and writes audit_logs.
+  // 3. Atomic bulk approve normalizes uppercase/mixed-case UUIDs, deduplicates, creates approvals, and writes audit_logs.
   const bulkApprove = await transactionService.bulkUpdateTransactions({
     organizationId: orgA,
     userId,
-    payload: { action: 'approve', ids: [tx1, tx2] }
+    payload: { action: 'approve', ids: [tx1.toUpperCase(), tx1, tx2.toUpperCase()] }
   });
   assert.equal(bulkApprove.updated_count, 2);
   assert.ok(bulkApprove.items.every((item) => item.review_status === 'approved'));
@@ -358,13 +363,14 @@ test('PostgreSQL integration: deleteTransaction, LIKE escaping, CSV export, and 
   });
   assert.ok(bulkRecat.items.every((item) => item.category === 'infrastructure'));
 
-  // 5. CSV export returns filtered approved rows in RFC 4180 CSV format.
+  // 5. CSV export returns exact stored YYYY-MM-DD dates in RFC 4180 CSV format without timezone shift.
   const exported = await transactionService.exportTransactionsCsv({
     organizationId: orgA,
     query: { status: 'approved', start_date: '2026-12-01', end_date: '2026-12-31' }
   });
   assert.equal(exported.row_count, 2);
-  assert.match(exported.csv, /Amazon Web Services,expense,infrastructure,1200\.00,approved/);
+  assert.match(exported.csv, /2026-12-10,Amazon Web Services,expense,infrastructure,1200\.00,approved/);
+  assert.match(exported.csv, /2026-12-12,Stripe,expense,infrastructure,450\.00,approved/);
 
   // 6. deleteTransaction succeeds on post-migration-004 schema (no `vendor` column) and returns canonical vendor.
   const deleted = await transactionService.deleteTransaction({

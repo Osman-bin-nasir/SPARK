@@ -18,7 +18,7 @@ function errorHandler(error, req, res, _next) {
     return;
   }
 
-  if (error.code === '22P02' || error.code === '22007') {
+  if (error.code === '22P02' || error.code === '22007' || error.code === '22008') {
     res.status(400).json({ error: 'Invalid identifier or parameter format' });
     return;
   }
