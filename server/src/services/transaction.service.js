@@ -6,9 +6,14 @@ const vendorService = require('./vendor.service');
 const googleDriveService = require('./google-drive.service');
 const { env } = require('../config/env');
 const { HttpError } = require('../utils/http-error');
+const { serializeTransactionsCsv } = require('../utils/csv');
 
 const ALLOWED_TRANSACTION_TYPES = ['expense', 'income', 'salary'];
 const ALLOWED_STATUSES = ['approved', 'auto_verified', 'pending_review'];
+const ALLOWED_BULK_ACTIONS = ['approve', 'set_pending', 'recategorize'];
+const MAX_BULK_TRANSACTION_IDS = 100;
+const MAX_CSV_EXPORT_ROWS = 10000;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const INCOME_CATEGORIES = ['funding', 'revenue', 'grant', 'loan', 'other_income'];
 const EXPENSE_CATEGORIES = ['software', 'cloud', 'payroll', 'marketing', 'office', 'travel', 'legal', 'hardware', 'other'];
@@ -132,10 +137,44 @@ function validateTransactionUpdatePayload(payload) {
   };
 }
 
+function validateListFilters(query = {}) {
+  const status = query.status ? String(query.status).trim() : undefined;
+  if (status && !ALLOWED_STATUSES.includes(status)) {
+    throw new HttpError(400, 'status must be approved, auto_verified, or pending_review');
+  }
+
+  const transactionType = query.transaction_type ? String(query.transaction_type).trim() : undefined;
+  if (transactionType && !ALLOWED_TRANSACTION_TYPES.includes(transactionType)) {
+    throw new HttpError(400, 'transaction_type must be expense, income, or salary');
+  }
+
+  const startDate = query.start_date ? String(query.start_date).trim() : undefined;
+  if (startDate) {
+    validateDate(startDate, 'start_date');
+  }
+
+  const endDate = query.end_date ? String(query.end_date).trim() : undefined;
+  if (endDate) {
+    validateDate(endDate, 'end_date');
+  }
+
+  if (startDate && endDate && Date.parse(startDate) > Date.parse(endDate)) {
+    throw new HttpError(400, 'start_date must be on or before end_date');
+  }
+
+  return {
+    status,
+    transactionType,
+    startDate,
+    endDate
+  };
+}
+
 async function listTransactions({ organizationId, query }) {
   const page = parsePositiveInteger(query.page, 1);
   const pageSize = Math.min(parsePositiveInteger(query.page_size || query.pageSize, 20), 100);
   const includeTotal = String(query.include_total ?? query.includeTotal ?? 'true').toLowerCase() !== 'false';
+  const { status, transactionType, startDate, endDate } = validateListFilters(query);
 
   let vendorId = undefined;
   if (query.vendor) {
@@ -157,11 +196,11 @@ async function listTransactions({ organizationId, query }) {
     organizationId,
     page,
     pageSize,
-    status: query.status,
-    transactionType: query.transaction_type,
+    status,
+    transactionType,
     vendorId,
-    startDate: query.start_date,
-    endDate: query.end_date,
+    startDate,
+    endDate,
     includeTotal
   });
 
@@ -173,6 +212,168 @@ async function listTransactions({ organizationId, query }) {
       total: result.total
     }
   };
+}
+
+async function exportTransactionsCsv({ organizationId, query = {} }) {
+  const { status, transactionType, startDate, endDate } = validateListFilters(query);
+  const requestedLimit = query.limit === undefined || query.limit === ''
+    ? MAX_CSV_EXPORT_ROWS
+    : Number(query.limit);
+
+  if (!Number.isInteger(requestedLimit) || requestedLimit <= 0 || requestedLimit > MAX_CSV_EXPORT_ROWS) {
+    throw new HttpError(400, `limit must be an integer between 1 and ${MAX_CSV_EXPORT_ROWS}`);
+  }
+
+  let vendorId = undefined;
+  if (query.vendor) {
+    const resolved = await vendorService.resolveVendor(query.vendor, organizationId, { mode: 'read' });
+    if (!resolved) {
+      return {
+        filename: `spark-transactions-${new Date().toISOString().slice(0, 10)}.csv`,
+        row_count: 0,
+        csv: serializeTransactionsCsv([])
+      };
+    }
+    vendorId = resolved.vendor_id;
+  }
+
+  const items = await transactionsRepository.listTransactionsForExport({
+    organizationId,
+    status,
+    transactionType,
+    vendorId,
+    startDate,
+    endDate,
+    limit: requestedLimit
+  });
+
+  return {
+    filename: `spark-transactions-${new Date().toISOString().slice(0, 10)}.csv`,
+    row_count: items.length,
+    csv: serializeTransactionsCsv(items)
+  };
+}
+
+function validateBulkPayload(payload) {
+  const body = payload || {};
+  const action = String(body.action || '').trim();
+
+  if (!ALLOWED_BULK_ACTIONS.includes(action)) {
+    throw new HttpError(400, `action must be one of ${ALLOWED_BULK_ACTIONS.join(', ')}`);
+  }
+
+  if (!Array.isArray(body.ids) || body.ids.length === 0) {
+    throw new HttpError(400, 'ids must be a non-empty array of transaction UUIDs');
+  }
+
+  const uniqueIds = [];
+  const seen = new Set();
+
+  for (const rawId of body.ids) {
+    const id = String(rawId || '').trim();
+    if (!UUID_PATTERN.test(id)) {
+      throw new HttpError(400, `Invalid transaction id: ${rawId}`);
+    }
+    if (!seen.has(id)) {
+      seen.add(id);
+      uniqueIds.push(id);
+    }
+  }
+
+  if (uniqueIds.length > MAX_BULK_TRANSACTION_IDS) {
+    throw new HttpError(400, `At most ${MAX_BULK_TRANSACTION_IDS} transactions can be updated per bulk request`);
+  }
+
+  let category = null;
+  if (action === 'recategorize') {
+    category = String(body.category || '').trim();
+    if (!category) {
+      throw new HttpError(400, 'category is required for recategorize action');
+    }
+  }
+
+  return {
+    action,
+    ids: uniqueIds,
+    category
+  };
+}
+
+async function bulkUpdateTransactions({ organizationId, userId, payload }) {
+  const { action, ids, category } = validateBulkPayload(payload);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const existingRows = await transactionsRepository.findTransactionsByIds({
+      organizationId,
+      transactionIds: ids
+    }, client);
+
+    const existingById = new Map(existingRows.map((row) => [row.id, row]));
+    const missingIds = ids.filter((id) => !existingById.has(id));
+
+    if (missingIds.length > 0) {
+      throw new HttpError(404, `Transaction(s) not found in organization: ${missingIds.slice(0, 5).join(', ')}`);
+    }
+
+    const updatedItems = [];
+    const nowIso = new Date().toISOString();
+
+    for (const transactionId of ids) {
+      const previous = existingById.get(transactionId);
+      const changes = action === 'recategorize'
+        ? { category }
+        : { status: action === 'approve' ? 'auto_verified' : 'pending_review' };
+
+      await transactionsRepository.updateTransaction({
+        organizationId,
+        transactionId,
+        changes
+      }, client);
+
+      if (action === 'approve') {
+        await transactionsRepository.upsertApproval({
+          id: crypto.randomUUID(),
+          transactionId,
+          approvedBy: userId,
+          approvedAt: nowIso
+        }, client);
+      } else if (action === 'set_pending') {
+        await transactionsRepository.deleteApproval({ transactionId }, client);
+      }
+
+      const updated = await transactionsRepository.findTransactionById({
+        organizationId,
+        transactionId
+      }, client);
+
+      await transactionsRepository.insertAuditLog({
+        id: crypto.randomUUID(),
+        userId,
+        transactionId,
+        action: `transaction.bulk_${action}`,
+        previousValue: previous,
+        newValue: updated
+      }, client);
+
+      updatedItems.push(updated);
+    }
+
+    await client.query('COMMIT');
+
+    return {
+      action,
+      updated_count: updatedItems.length,
+      items: updatedItems
+    };
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function searchTransactions({ organizationId, payload }) {
@@ -481,6 +682,8 @@ async function listExpensesByVendor({ organizationId, vendor, vendorId }) {
 }
 
 module.exports = {
+  bulkUpdateTransactions,
+  exportTransactionsCsv,
   getTransactionDocument,
   getTransaction,
   getTransactionsGoogleSheet,

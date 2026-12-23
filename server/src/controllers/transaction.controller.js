@@ -123,7 +123,40 @@ async function getExpenses(req, res, next) {
   }
 }
 
+async function exportTransactionsCsv(req, res, next) {
+  try {
+    const result = await transactionService.exportTransactionsCsv({
+      organizationId: req.organization.id,
+      query: req.query
+    });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Export-Row-Count', String(result.row_count));
+    res.status(200).send(result.csv);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function bulkUpdateTransactions(req, res, next) {
+  try {
+    const result = await transactionService.bulkUpdateTransactions({
+      organizationId: req.organization.id,
+      userId: req.auth.userId,
+      payload: req.body
+    });
+
+    res.status(200).json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
+  bulkUpdateTransactions,
+  exportTransactionsCsv,
   getTransactionDocument,
   getTransaction,
   getTransactionsGoogleSheet,

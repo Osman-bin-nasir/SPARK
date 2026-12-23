@@ -1,35 +1,59 @@
 const MAX_SAMPLES_PER_ROUTE = 500;
+const MAX_TRACKED_ROUTES = 100;
+const OVERFLOW_ROUTE_KEY = '__other__';
 const routeMetrics = new Map();
 
-function ensureRouteMetric(routeKey) {
-  if (!routeMetrics.has(routeKey)) {
-    routeMetrics.set(routeKey, {
-      route: routeKey,
-      request_count: 0,
-      success_count: 0,
-      error_count: 0,
-      total_duration_ms: 0,
-      max_duration_ms: 0,
-      durations_ms: [],
-      last_seen_at: null
-    });
-  }
-
-  return routeMetrics.get(routeKey);
+function createMetricEntry(routeKey) {
+  return {
+    route: routeKey,
+    request_count: 0,
+    success_count: 0,
+    error_count: 0,
+    total_duration_ms: 0,
+    max_duration_ms: 0,
+    // Fixed-size ring buffer avoids O(n) Array.shift() copies on every request.
+    durations_ring: new Float64Array(MAX_SAMPLES_PER_ROUTE),
+    sample_count: 0,
+    write_index: 0,
+    last_seen_at: null
+  };
 }
 
-function percentile(values, ratio) {
-  if (values.length === 0) {
+function ensureRouteMetric(routeKey) {
+  const normalizedKey = String(routeKey || 'unknown');
+  if (routeMetrics.has(normalizedKey)) {
+    return routeMetrics.get(normalizedKey);
+  }
+
+  if (routeMetrics.size >= MAX_TRACKED_ROUTES) {
+    if (!routeMetrics.has(OVERFLOW_ROUTE_KEY)) {
+      routeMetrics.set(OVERFLOW_ROUTE_KEY, createMetricEntry(OVERFLOW_ROUTE_KEY));
+    }
+    return routeMetrics.get(OVERFLOW_ROUTE_KEY);
+  }
+
+  const entry = createMetricEntry(normalizedKey);
+  routeMetrics.set(normalizedKey, entry);
+  return entry;
+}
+
+function percentile(sortedValues, ratio) {
+  if (sortedValues.length === 0) {
     return 0;
   }
 
-  const index = Math.min(values.length - 1, Math.max(0, Math.ceil(values.length * ratio) - 1));
-  return values[index];
+  const index = Math.min(
+    sortedValues.length - 1,
+    Math.max(0, Math.ceil(sortedValues.length * ratio) - 1)
+  );
+  return sortedValues[index];
 }
 
 function recordSearchMetric({ routeKey, durationMs, statusCode }) {
   const metric = ensureRouteMetric(routeKey);
-  const normalizedDurationMs = Number.isFinite(durationMs) ? Math.max(0, Number(durationMs.toFixed(3))) : 0;
+  const normalizedDurationMs = Number.isFinite(durationMs)
+    ? Math.max(0, Number(durationMs.toFixed(3)))
+    : 0;
   const normalizedStatusCode = Number.isInteger(statusCode) ? statusCode : 500;
 
   metric.request_count += 1;
@@ -43,17 +67,18 @@ function recordSearchMetric({ routeKey, durationMs, statusCode }) {
     metric.success_count += 1;
   }
 
-  metric.durations_ms.push(normalizedDurationMs);
-
-  if (metric.durations_ms.length > MAX_SAMPLES_PER_ROUTE) {
-    metric.durations_ms.shift();
+  metric.durations_ring[metric.write_index] = normalizedDurationMs;
+  metric.write_index = (metric.write_index + 1) % MAX_SAMPLES_PER_ROUTE;
+  if (metric.sample_count < MAX_SAMPLES_PER_ROUTE) {
+    metric.sample_count += 1;
   }
 }
 
 function getSearchMetricsSnapshot() {
   const routes = [...routeMetrics.values()]
     .map((metric) => {
-      const sortedDurations = [...metric.durations_ms].sort((left, right) => left - right);
+      const activeSamples = metric.durations_ring.subarray(0, metric.sample_count);
+      const sortedDurations = Float64Array.from(activeSamples).sort();
       const averageDuration = metric.request_count > 0
         ? Number((metric.total_duration_ms / metric.request_count).toFixed(3))
         : 0;
@@ -84,6 +109,8 @@ function resetSearchMetrics() {
 }
 
 module.exports = {
+  MAX_SAMPLES_PER_ROUTE,
+  MAX_TRACKED_ROUTES,
   getSearchMetricsSnapshot,
   recordSearchMetric,
   resetSearchMetrics

@@ -11,9 +11,24 @@ function buildPoolOptions(config = env) {
     url.searchParams.set('sslmode', 'verify-full');
     connectionString = url.toString();
   }
-  return { connectionString, ssl: tls ? { rejectUnauthorized: true } : false,
-    max: config.databasePoolMax, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000 };
+  const statementTimeout = Number.isInteger(config.databaseStatementTimeoutMs) && config.databaseStatementTimeoutMs > 0
+    ? config.databaseStatementTimeoutMs
+    : 30000;
+  return {
+    connectionString,
+    ssl: tls ? { rejectUnauthorized: true } : false,
+    max: config.databasePoolMax,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+    statement_timeout: statementTimeout
+  };
 }
+
 const pool = new Pool(buildPoolOptions());
+
+// Prevent transient idle connection drops from crashing the process with an unhandled EventEmitter error.
+pool.on('error', (error) => {
+  console.error('Unexpected idle PostgreSQL client error:', error?.message || error);
+});
 
 module.exports = { pool, buildPoolOptions };

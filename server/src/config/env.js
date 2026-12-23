@@ -34,6 +34,7 @@ const env = {
   automationSheetsDelayMs: Number(process.env.AUTOMATION_SHEETS_DELAY_MS || 30000),
   automationRetentionDays: Number(process.env.AUTOMATION_RETENTION_DAYS ?? 7),
   databasePoolMax: Number(process.env.DATABASE_POOL_MAX || 8),
+  databaseStatementTimeoutMs: Number(process.env.DATABASE_STATEMENT_TIMEOUT_MS || 30000),
   automationTimeZone: process.env.AUTOMATION_TIME_ZONE || 'Asia/Kolkata',
   automationReportHour: Number(process.env.AUTOMATION_REPORT_HOUR || 9),
   publicApiBaseUrl,
@@ -93,6 +94,7 @@ function validateEnv() {
     ['AUTOMATION_RECOVERY_MS', env.automationRecoveryMs, 600000],
     ['AUTOMATION_SHEETS_DELAY_MS', env.automationSheetsDelayMs, 1000],
     ['DATABASE_POOL_MAX', env.databasePoolMax, 6],
+    ['DATABASE_STATEMENT_TIMEOUT_MS', env.databaseStatementTimeoutMs, 1000],
     ['ORPHAN_CLEANUP_INTERVAL_MS', env.orphanCleanupIntervalMs, 600000]
   ]) {
     if (!Number.isInteger(value) || value < minimum || value > 2147483647) {
