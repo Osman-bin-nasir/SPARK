@@ -6,8 +6,10 @@ const { rateLimit } = require('express-rate-limit');
 const path = require('path');
 const fs = require('fs');
 const { env } = require('./config/env');
+const { pool } = require('./db/pool');
 const routes = require('./routes');
 const { createCompressionMiddleware } = require('./middleware/compression.middleware');
+const { requestIdMiddleware } = require('./middleware/request-id.middleware');
 const { notFoundHandler, errorHandler } = require('./middleware/error.middleware');
 
 const app = express();
@@ -64,13 +66,35 @@ app.use((req, res, next) => {
 
   defaultJsonParser(req, res, next);
 });
+app.use(requestIdMiddleware);
 // OAuth codes and one-time bot login tokens must never enter access logs.
 morgan.token('safe-path', req => req.path);
-app.use(morgan(':method :safe-path :status :response-time ms'));
+morgan.token('request-id', req => req.id || '-');
+app.use(morgan(':request-id :method :safe-path :status :response-time ms'));
 app.use(createCompressionMiddleware());
 
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
+});
+
+app.get('/health/ready', async (_req, res) => {
+  const startedAt = process.hrtime.bigint();
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    await pool.query('SELECT 1');
+    const latencyMs = Number((Number(process.hrtime.bigint() - startedAt) / 1e6).toFixed(2));
+    res.status(200).json({
+      status: 'ok',
+      database: 'connected',
+      latency_ms: latencyMs
+    });
+  } catch (error) {
+    console.error('Readiness probe database check failed:', error?.message || error);
+    res.status(503).json({
+      status: 'degraded',
+      database: 'unavailable'
+    });
+  }
 });
 
 app.use('/api', routes);

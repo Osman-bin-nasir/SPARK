@@ -460,8 +460,8 @@ async function searchTransactionsByText(
   }
 
   if (category) {
-    params.push(`%${String(category).trim().toLowerCase()}%`);
-    filters.push(`LOWER(t.category) LIKE $${params.length}`);
+    params.push(`%${escapeLikePattern(String(category).trim().toLowerCase())}%`);
+    filters.push(`LOWER(t.category) LIKE $${params.length} ESCAPE '\\'`);
   }
 
   if (startDate) {
@@ -582,8 +582,8 @@ async function summarizeTransactions(
   }
 
   if (category) {
-    params.push(`%${String(category).trim().toLowerCase()}%`);
-    filters.push(`LOWER(t.category) LIKE $${params.length}`);
+    params.push(`%${escapeLikePattern(String(category).trim().toLowerCase())}%`);
+    filters.push(`LOWER(t.category) LIKE $${params.length} ESCAPE '\\'`);
   }
 
   if (startDate) {
@@ -830,7 +830,8 @@ async function deleteTransaction({ organizationId, transactionId }, client = poo
      RETURNING id,
                organization_id,
                amount,
-               vendor,
+               raw_vendor,
+               vendor_id,
                transaction_type,
                category,
                transaction_date,
@@ -842,7 +843,128 @@ async function deleteTransaction({ organizationId, transactionId }, client = poo
     [organizationId, transactionId]
   );
 
-  return mapTransactionRow(rows[0]);
+  const row = rows[0];
+  if (row) {
+    const { rows: vRows } = await client.query('SELECT canonical_name FROM vendors WHERE id = $1', [row.vendor_id]);
+    row.vendor = vRows[0]?.canonical_name || row.raw_vendor;
+  }
+
+  return mapTransactionRow(row);
+}
+
+async function findTransactionsByIds({ organizationId, transactionIds }, client = pool) {
+  if (!Array.isArray(transactionIds) || transactionIds.length === 0) {
+    return [];
+  }
+
+  const { rows } = await client.query(
+    `SELECT t.id,
+            t.organization_id,
+            t.amount,
+            v.canonical_name AS vendor,
+            t.raw_vendor,
+            t.vendor_id,
+            t.transaction_type,
+            t.category,
+            t.transaction_date,
+            t.confidence_score,
+            t.duplicate_of_transaction_id,
+            t.duplicate_score,
+            t.status,
+            t.created_at,
+            a.id AS approval_id,
+            a.approved_by,
+            a.approved_at
+     FROM transactions t
+     LEFT JOIN vendors v ON t.vendor_id = v.id
+     LEFT JOIN approvals a ON a.transaction_id = t.id
+     WHERE t.organization_id = $1
+       AND t.id = ANY($2::uuid[])
+     ORDER BY t.id ASC
+     FOR UPDATE OF t`,
+    [organizationId, transactionIds]
+  );
+
+  return rows.map(mapTransactionRow);
+}
+
+async function listTransactionsForExport(
+  {
+    organizationId,
+    status,
+    transactionType,
+    vendorId,
+    startDate,
+    endDate,
+    limit = 10000
+  },
+  client = pool
+) {
+  const params = [organizationId];
+  const filters = ['t.organization_id = $1'];
+
+  if (status) {
+    if (status === 'approved') {
+      filters.push('a.id IS NOT NULL');
+    } else {
+      params.push(status);
+      filters.push(`t.status = $${params.length}`);
+
+      if (status === 'auto_verified') {
+        filters.push('a.id IS NULL');
+      }
+    }
+  }
+
+  if (transactionType) {
+    params.push(transactionType);
+    filters.push(`t.transaction_type = $${params.length}`);
+  }
+
+  if (vendorId) {
+    params.push(vendorId);
+    filters.push(`t.vendor_id = $${params.length}`);
+  }
+
+  if (startDate) {
+    params.push(startDate);
+    filters.push(`t.transaction_date >= $${params.length}`);
+  }
+
+  if (endDate) {
+    params.push(endDate);
+    filters.push(`t.transaction_date <= $${params.length}`);
+  }
+
+  const cappedLimit = Math.min(Math.max(Number(limit) || 10000, 1), 10000);
+  params.push(cappedLimit);
+
+  const { rows } = await client.query(
+    `SELECT t.id,
+            t.organization_id,
+            t.amount,
+            v.canonical_name AS vendor,
+            t.raw_vendor,
+            t.vendor_id,
+            t.transaction_type,
+            t.category,
+            t.transaction_date::text AS transaction_date,
+            t.confidence_score,
+            t.duplicate_of_transaction_id,
+            t.duplicate_score,
+            t.status,
+            t.created_at,
+            a.id AS approval_id
+     FROM transactions t
+     LEFT JOIN vendors v ON t.vendor_id = v.id
+     LEFT JOIN approvals a ON a.transaction_id = t.id
+     WHERE ${filters.join(' AND ')}
+     ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC
+     LIMIT $${params.length}`,
+    params
+  );
+
+  return rows.map(mapTransactionRow);
 }
 
 async function upsertApproval({ id, transactionId, approvedBy, approvedAt }, client = pool) {
@@ -1058,10 +1180,12 @@ module.exports = {
   findExactDuplicateDocument,
   findTransactionById,
   findTransactionEmbeddingSource,
+  findTransactionsByIds,
   insertAuditLog,
   insertTransactionWithDocumentAndJobs,
   listPotentialDuplicateCandidates,
   listTransactions,
+  listTransactionsForExport,
   searchTransactionsByText,
   summarizeTransactions,
   listTransactionsForGoogleSheet,
