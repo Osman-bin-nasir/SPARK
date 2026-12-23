@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from './sidebar';
 import { SkipLink } from '../ui/accessibility';
+import CommandPalette from '../ui/command-palette';
+import { isCommandPaletteShortcut } from '../../lib/command-palette';
 import '../../styles/layout.css';
 
 export default function AppShell({
   children,
+  user,
   activeOrganizationId,
   organizations,
   onSelectOrganization,
@@ -17,6 +20,7 @@ export default function AppShell({
 }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const dialog = useRef(null);
   const menuTriggerRef = useRef(null);
   const wasMenuOpenRef = useRef(false);
@@ -43,6 +47,18 @@ export default function AppShell({
     }
   }, [menuOpen]);
 
+  useEffect(() => {
+    function handleGlobalKeyDown(event) {
+      if (isCommandPaletteShortcut(event)) {
+        event.preventDefault();
+        setPaletteOpen((current) => !current);
+      }
+    }
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
+
   function searchTransactions(event) {
     event.preventDefault();
     const vendor = String(new FormData(event.currentTarget).get('vendor') || '').trim();
@@ -53,7 +69,11 @@ export default function AppShell({
     <div className={`app-layout ${contentWidth === 'wide' ? 'app-layout--wide' : ''}`}>
       <SkipLink targetId="main-content" />
       <div className="desktop-navigation">
-        <Sidebar navLabel="Workspace navigation" />
+        <Sidebar
+          navLabel="Workspace navigation"
+          user={user}
+          activeOrganizationId={activeOrganizationId}
+        />
       </div>
       <dialog
         id="mobile-navigation-dialog"
@@ -71,8 +91,24 @@ export default function AppShell({
         <button type="button" className="mobile-nav-close" onClick={() => setMenuOpen(false)}>
           Close navigation
         </button>
-        <Sidebar navLabel="Mobile workspace navigation" onNavigate={() => setMenuOpen(false)} />
+        <Sidebar
+          navLabel="Mobile workspace navigation"
+          user={user}
+          activeOrganizationId={activeOrganizationId}
+          onNavigate={() => setMenuOpen(false)}
+        />
       </dialog>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        isDarkMode={isDarkMode}
+        toggleTheme={toggleTheme}
+        organizations={organizations}
+        activeOrganizationId={activeOrganizationId}
+        onSelectOrganization={onSelectOrganization}
+      />
+
       <div className="app-main">
         <header className="topbar">
           <div className="topbar-left">
@@ -101,6 +137,7 @@ export default function AppShell({
                   strokeLinejoin="round"
                   aria-hidden="true"
                   focusable="false"
+                  className="topbar-search-icon"
                 >
                   <circle cx="11" cy="11" r="8" />
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -111,11 +148,25 @@ export default function AppShell({
                   aria-label="Search transactions by vendor"
                   placeholder="Search vendors..."
                 />
+                <button
+                  type="button"
+                  className="topbar-cmd-trigger"
+                  aria-label="Open quick command palette (Command K)"
+                  onClick={() => setPaletteOpen(true)}
+                >
+                  <kbd>⌘K</kbd>
+                </button>
               </form>
             ) : (
-              <div className="topbar-search-placeholder">
-                Workspace controls are managed from Settings.
-              </div>
+              <button
+                type="button"
+                className="topbar-cmd-pill"
+                aria-label="Open quick command palette (Command K)"
+                onClick={() => setPaletteOpen(true)}
+              >
+                <span>Quick Jump</span>
+                <kbd>⌘K</kbd>
+              </button>
             )}
           </div>
           <div className="topbar-right">
@@ -123,7 +174,6 @@ export default function AppShell({
               <select
                 aria-label="Active workspace"
                 className="workspace-switcher"
-                style={{ height: '40px', padding: '0 12px', borderRadius: '6px', backgroundColor: 'var(--card)', border: '1px solid var(--border-strong)', color: 'var(--text-primary)' }}
                 value={activeOrganizationId}
                 onChange={(e) => onSelectOrganization && onSelectOrganization(e.target.value)}
               >

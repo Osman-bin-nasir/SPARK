@@ -137,6 +137,30 @@ async function listTransactions({ organizationId, query }) {
   const pageSize = Math.min(parsePositiveInteger(query.page_size || query.pageSize, 20), 100);
   const includeTotal = String(query.include_total ?? query.includeTotal ?? 'true').toLowerCase() !== 'false';
 
+  const status = query.status ? String(query.status).trim() : undefined;
+  if (status && !ALLOWED_STATUSES.includes(status)) {
+    throw new HttpError(400, 'status must be approved, auto_verified, or pending_review');
+  }
+
+  const transactionType = query.transaction_type ? String(query.transaction_type).trim() : undefined;
+  if (transactionType && !ALLOWED_TRANSACTION_TYPES.includes(transactionType)) {
+    throw new HttpError(400, 'transaction_type must be expense, income, or salary');
+  }
+
+  const startDate = query.start_date ? String(query.start_date).trim() : undefined;
+  if (startDate) {
+    validateDate(startDate, 'start_date');
+  }
+
+  const endDate = query.end_date ? String(query.end_date).trim() : undefined;
+  if (endDate) {
+    validateDate(endDate, 'end_date');
+  }
+
+  if (startDate && endDate && Date.parse(startDate) > Date.parse(endDate)) {
+    throw new HttpError(400, 'start_date must be on or before end_date');
+  }
+
   let vendorId = undefined;
   if (query.vendor) {
     const resolved = await vendorService.resolveVendor(query.vendor, organizationId, { mode: 'read' });
@@ -157,11 +181,11 @@ async function listTransactions({ organizationId, query }) {
     organizationId,
     page,
     pageSize,
-    status: query.status,
-    transactionType: query.transaction_type,
+    status,
+    transactionType,
     vendorId,
-    startDate: query.start_date,
-    endDate: query.end_date,
+    startDate,
+    endDate,
     includeTotal
   });
 

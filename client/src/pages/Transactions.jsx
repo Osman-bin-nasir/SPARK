@@ -7,6 +7,8 @@ import { pageCache } from '../services/page-cache';
 import { getStoredUser, getAccessToken } from '../services/session';
 import { markDashboardSnapshotStale } from '../features/dashboard/dashboard.cache';
 import { ExternalLinkCue } from '../components/ui/accessibility';
+import { buildTransactionsCsv, downloadCsvFile } from '../lib/csv-export';
+import '../styles/transactions.css';
 
 const GOOGLE_SHEET_WINDOWS = [
   { value: '1m', label: '1M' },
@@ -14,6 +16,27 @@ const GOOGLE_SHEET_WINDOWS = [
   { value: '6m', label: '6M' },
   { value: '12m', label: '12M' }
 ];
+
+const currencyFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+const compactCurrencyFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0
+});
+
+function formatAmount(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return '$0.00';
+  }
+  return currencyFormatter.format(numeric);
+}
 
 function getOrganizationPreferenceKey(userId) {
   return userId ? `spark.active-organization.${userId}` : '';
@@ -42,16 +65,22 @@ function resolveActiveOrganizationId(user) {
 const REVIEW_STATUS_META = {
   approved: {
     label: 'Approved',
-    badgeClass: 'badge-green'
+    badgeClass: 'tx-badge-green'
   },
   auto_verified: {
     label: 'Auto Verified',
-    badgeClass: 'badge-blue'
+    badgeClass: 'tx-badge-blue'
   },
   pending_review: {
     label: 'Pending Review',
-    badgeClass: 'badge-yellow'
+    badgeClass: 'tx-badge-yellow'
   }
+};
+
+const TYPE_BADGE_META = {
+  income: { label: 'Income', badgeClass: 'tx-badge-green' },
+  expense: { label: 'Expense', badgeClass: 'tx-badge-neutral' },
+  salary: { label: 'Payroll', badgeClass: 'tx-badge-blue' }
 };
 
 function getReviewStatusMeta(transaction) {
@@ -59,8 +88,12 @@ function getReviewStatusMeta(transaction) {
 
   return REVIEW_STATUS_META[reviewStatus] || {
     label: reviewStatus.replace(/_/g, ' '),
-    badgeClass: 'badge-yellow'
+    badgeClass: 'tx-badge-yellow'
   };
+}
+
+function getTypeMeta(transactionType) {
+  return TYPE_BADGE_META[transactionType] || TYPE_BADGE_META.expense;
 }
 
 export default function TransactionsPage({ activeOrganizationId, token: tokenProp, user: userProp, userSettings }) {
@@ -75,19 +108,39 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
   }), [token, organizationId]);
   const canEdit = ['founder', 'co-founder', 'admin'].includes(user?.organizations?.find(org => org.id === organizationId)?.role);
   const [searchParams, setSearchParams] = useSearchParams();
-  const filters = useMemo(() => ({ status: searchParams.get('status') || '', vendor: searchParams.get('vendor') || '' }), [searchParams]);
+  const filters = useMemo(() => ({
+    status: searchParams.get('status') || '',
+    transaction_type: searchParams.get('transaction_type') || '',
+    vendor: searchParams.get('vendor') || '',
+    start_date: searchParams.get('start_date') || '',
+    end_date: searchParams.get('end_date') || ''
+  }), [searchParams]);
   const page = Math.max(1, Number.parseInt(searchParams.get('page'), 10) || 1);
   const listRequest = useRef(null);
   const detailRequest = useRef(null);
   const [total, setTotal] = useState(0);
   const [pageError, setPageError] = useState('');
   const [savingId, setSavingId] = useState('');
+  const [exportNotice, setExportNotice] = useState('');
+
+  const updateQueryParams = useCallback((nextFilters, nextPage = 1) => {
+    const clean = { page: String(nextPage) };
+    Object.entries(nextFilters).forEach(([key, value]) => {
+      if (value) {
+        clean[key] = value;
+      }
+    });
+    setSearchParams(clean);
+  }, [setSearchParams]);
 
   function setFilters(nextFilters) {
-    setSearchParams({ ...nextFilters, page: '1' });
+    updateQueryParams(nextFilters, 1);
   }
   function setPage(nextPage) {
-    setSearchParams({ ...filters, page: String(nextPage) });
+    updateQueryParams(filters, nextPage);
+  }
+  function clearFilters() {
+    updateQueryParams({ status: '', transaction_type: '', vendor: '', start_date: '', end_date: '' }, 1);
   }
 
   const [transactions, setTransactions] = useState([]);
@@ -142,10 +195,13 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
     if (cached && !force && !pageCache.isStale('transactions', cacheQuery)) return;
     try {
       const params = new URLSearchParams({
-        page,
-        pageSize,
+        page: String(page),
+        pageSize: String(pageSize),
         ...(filters.status && { status: filters.status }),
-        ...(filters.vendor && { vendor: filters.vendor })
+        ...(filters.transaction_type && { transaction_type: filters.transaction_type }),
+        ...(filters.vendor && { vendor: filters.vendor }),
+        ...(filters.start_date && { start_date: filters.start_date }),
+        ...(filters.end_date && { end_date: filters.end_date })
       });
       const res = await get(`${endpoints.transactions}?${params}`, { ...authHeaders, signal: controller.signal });
       if (controller.signal.aborted) return;
@@ -164,6 +220,43 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
     fetchTransactions();
     return () => { listRequest.current?.abort(); detailRequest.current?.abort(); };
   }), [fetchTransactions]);
+
+  const pageSummary = useMemo(() => {
+    let income = 0;
+    let outflow = 0;
+    for (const tx of transactions) {
+      const amt = Number(tx.amount || 0);
+      if (tx.transaction_type === 'income') {
+        income += amt;
+      } else {
+        outflow += amt;
+      }
+    }
+    return {
+      income,
+      outflow,
+      volume: income + outflow
+    };
+  }, [transactions]);
+
+  const activeFilterChips = useMemo(() => {
+    const chips = [];
+    if (filters.status) chips.push({ key: 'status', label: `Status: ${filters.status.replace(/_/g, ' ')}` });
+    if (filters.transaction_type) chips.push({ key: 'transaction_type', label: `Type: ${filters.transaction_type}` });
+    if (filters.vendor) chips.push({ key: 'vendor', label: `Vendor: ${filters.vendor}` });
+    if (filters.start_date) chips.push({ key: 'start_date', label: `From: ${filters.start_date}` });
+    if (filters.end_date) chips.push({ key: 'end_date', label: `To: ${filters.end_date}` });
+    return chips;
+  }, [filters]);
+
+  const handleExportCsv = () => {
+    if (!transactions.length) return;
+    const csv = buildTransactionsCsv(transactions);
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(csv, `spark-transactions-${dateStamp}.csv`);
+    setExportNotice(`Exported ${transactions.length} transaction${transactions.length === 1 ? '' : 's'} to CSV.`);
+    setTimeout(() => setExportNotice(''), 3500);
+  };
 
   const handleExpand = async (id) => {
     detailRequest.current?.abort();
@@ -240,6 +333,12 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
     setEditForm({ vendor: tx.vendor, category: tx.category, amount: tx.amount });
   };
 
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setEditForm({});
+    setPageError('');
+  };
+
   const handleSave = async (id) => {
     if (savingId || !canEdit) return;
     if (!editForm.vendor?.trim() || !editForm.category?.trim() || !Number.isFinite(Number(editForm.amount)) || Number(editForm.amount) <= 0) {
@@ -251,7 +350,6 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
     try {
       await patch(`${endpoints.transactions}/${id}`, editForm, authHeaders);
       setEditingId(null);
-      // Bust namespace cache because edits change the list
       pageCache.bustNs('transactions');
       pageCache.bustNs('approvals');
       pageCache.bustNs('analytics');
@@ -286,124 +384,224 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
   };
 
   return (
-    <div className="premium-page-container">
-      <style>
-        {`
-          .premium-page-container { padding: 0; }
-          .premium-table-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
-          .premium-table-title { font-size: 1.5rem; font-weight: 600; margin: 0; }
-          .premium-controls { display: flex; gap: 12px; flex-wrap: wrap; }
-          .premium-input, .premium-select { background: var(--card); border: 1px solid var(--border-strong); color: var(--text-primary); padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
-          .premium-btn { background: var(--card); border: 1px solid var(--border-strong); color: var(--text-primary); padding: 8px 16px; border-radius: 6px; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 150ms ease; }
-          .premium-btn:hover:not(:disabled) { background: var(--border); color: var(--text-primary); transform: none; box-shadow: none; }
-          .premium-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-          .premium-table-wrapper { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
-          .premium-table { width: 100%; border-collapse: collapse; text-align: left; }
-          .premium-table th { padding: 16px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); border-bottom: 1px solid var(--border); font-weight: 600; }
-          .premium-table td { padding: 16px; font-size: 0.9rem; border-bottom: 1px solid var(--border); color: var(--text-primary); transition: background 150ms ease; }
-          .premium-table tbody tr:hover td { background: rgba(148, 163, 184, 0.06); }
-          .premium-table tbody tr:last-child td { border-bottom: none; }
-          .premium-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 100px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-          .badge-blue { background: var(--notice-bg); color: var(--notice-text); border: 1px solid var(--notice-border); }
-          .badge-green { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border); }
-          .badge-yellow { background: var(--warning-bg); color: var(--warning-text); border: 1px solid var(--warning-border); }
-          .badge-red { background: var(--error-bg); color: var(--error-text); border: 1px solid var(--error-border); }
-          .premium-ghost-btn { background: transparent; border: none; color: var(--accent-blue); font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 6px 10px; height: auto; min-height: 32px; border-radius: 4px; transition: background 150ms ease, color 150ms ease; box-shadow: none; }
-          .premium-ghost-btn:hover:not(:disabled) { background: var(--notice-bg); color: var(--notice-text); transform: none; box-shadow: none; }
-          .premium-ocr-panel { background: rgba(0,0,0,0.02); padding: 24px; border-bottom: 1px solid var(--border); }
-          .dark .premium-ocr-panel { background: rgba(255,255,255,0.02); }
-          .premium-ocr-grid { display: grid; gap: 12px; font-size: 0.85rem; }
-          .premium-ocr-pre { background: var(--bg); padding: 12px; border-radius: 6px; border: 1px solid var(--border); white-space: pre-wrap; font-family: monospace; color: var(--text-secondary); max-height: 200px; overflow-y: auto; }
-          .premium-sheets-note { margin-bottom: 24px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--success-border); background: var(--success-bg); display: grid; gap: 8px; }
-          .premium-sheets-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--success-text); }
-          .premium-sheets-copy { margin: 0; color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6; }
-          .premium-sheets-status { margin: 0; color: var(--text-secondary); font-size: 0.85rem; }
-          .premium-sheets-status.error { color: var(--accent-red); }
-        `}
-      </style>
-
-      <div className="premium-table-header">
+    <div className="tx-page-container">
+      <div className="tx-header">
         <div>
-          <h1 className="premium-table-title">Transactions</h1>
+          <h1 className="tx-title">Transactions</h1>
+          <p className="tx-subtitle">
+            Inspect receipts, filter across types and dates, edit entries inline, or export to CSV and Google Sheets.
+          </p>
         </div>
+        <div className="tx-header-actions">
+          <button
+            type="button"
+            className="tx-btn"
+            onClick={handleExportCsv}
+            disabled={loading || transactions.length === 0}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Export CSV
+          </button>
+        </div>
+      </div>
+
+      {exportNotice && (
+        <p className="notice" role="status" aria-live="polite" style={{ marginBottom: '16px', marginTop: 0 }}>
+          {exportNotice}
+        </p>
+      )}
+
+      {/* Page Summary Strip */}
+      <section className="tx-summary-grid" aria-label="Filtered ledger summary">
+        <div className="tx-summary-card">
+          <span className="tx-summary-label">Matching Records</span>
+          <strong className="tx-summary-value">{total.toLocaleString()}</strong>
+        </div>
+        <div className="tx-summary-card">
+          <span className="tx-summary-label">Page Volume</span>
+          <strong className="tx-summary-value">{compactCurrencyFormatter.format(pageSummary.volume)}</strong>
+        </div>
+        <div className="tx-summary-card">
+          <span className="tx-summary-label">Page Outflow</span>
+          <strong className="tx-summary-value tx-summary-value--outflow">
+            {compactCurrencyFormatter.format(pageSummary.outflow)}
+          </strong>
+        </div>
+        <div className="tx-summary-card">
+          <span className="tx-summary-label">Page Income</span>
+          <strong className="tx-summary-value tx-summary-value--income">
+            +{compactCurrencyFormatter.format(pageSummary.income)}
+          </strong>
+        </div>
+      </section>
+
+      {/* Multi-Facet Filter Bar */}
+      <div className="tx-filter-bar">
         <form
-          className="premium-controls"
+          className="tx-filter-form"
           role="search"
-          aria-label="Filter and export transactions"
+          aria-label="Filter transactions"
           onSubmit={event => {
             event.preventDefault();
-            const vendor = String(new FormData(event.currentTarget).get('vendor') || '').trim();
-            if (vendor === filters.vendor) fetchTransactions(true);
-            else setFilters({ ...filters, vendor });
+            const formData = new FormData(event.currentTarget);
+            const vendor = String(formData.get('vendor') || '').trim();
+            const start_date = String(formData.get('start_date') || '').trim();
+            const end_date = String(formData.get('end_date') || '').trim();
+            const unchanged = (
+              vendor === filters.vendor
+              && start_date === filters.start_date
+              && end_date === filters.end_date
+            );
+            if (unchanged) fetchTransactions(true);
+            else setFilters({ ...filters, vendor, start_date, end_date });
           }}
         >
+          <div className="tx-filter-field tx-filter-field--search">
+            <label htmlFor="tx-filter-vendor" className="tx-filter-label">Vendor</label>
+            <input
+              id="tx-filter-vendor"
+              className="tx-input"
+              type="search"
+              placeholder="Search vendor..."
+              name="vendor"
+              key={filters.vendor}
+              defaultValue={filters.vendor}
+            />
+          </div>
+
+          <div className="tx-filter-field">
+            <label htmlFor="tx-filter-type" className="tx-filter-label">Type</label>
+            <select
+              id="tx-filter-type"
+              className="tx-select"
+              value={filters.transaction_type}
+              onChange={e => setFilters({ ...filters, transaction_type: e.target.value })}
+            >
+              <option value="">All Types</option>
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+              <option value="salary">Payroll / Salary</option>
+            </select>
+          </div>
+
+          <div className="tx-filter-field">
+            <label htmlFor="tx-filter-status" className="tx-filter-label">Review Status</label>
+            <select
+              id="tx-filter-status"
+              className="tx-select"
+              value={filters.status}
+              onChange={e => setFilters({ ...filters, status: e.target.value })}
+            >
+              <option value="">All Statuses</option>
+              <option value="approved">Approved</option>
+              <option value="auto_verified">Auto Verified</option>
+              <option value="pending_review">Pending Review</option>
+            </select>
+          </div>
+
+          <div className="tx-filter-field">
+            <label htmlFor="tx-filter-start" className="tx-filter-label">Start Date</label>
+            <input
+              id="tx-filter-start"
+              className="tx-input"
+              type="date"
+              name="start_date"
+              key={`start-${filters.start_date}`}
+              defaultValue={filters.start_date}
+            />
+          </div>
+
+          <div className="tx-filter-field">
+            <label htmlFor="tx-filter-end" className="tx-filter-label">End Date</label>
+            <input
+              id="tx-filter-end"
+              className="tx-input"
+              type="date"
+              name="end_date"
+              key={`end-${filters.end_date}`}
+              defaultValue={filters.end_date}
+            />
+          </div>
+
+          <button className="tx-btn tx-btn--primary" type="submit">Apply Filters</button>
+        </form>
+
+        {activeFilterChips.length > 0 && (
+          <div className="tx-active-filters" aria-label="Active filters">
+            {activeFilterChips.map((chip) => (
+              <span key={chip.key} className="tx-filter-chip">{chip.label}</span>
+            ))}
+            <button type="button" className="tx-clear-btn" onClick={clearFilters}>
+              Clear all
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Google Sheets Sync Bar */}
+      <div className="tx-sheets-bar">
+        <div className="tx-sheets-info">
+          <span className="tx-sheets-label">Google Sheets Sync</span>
+          <p className="tx-sheets-copy">
+            Export the active organisation&apos;s 1M, 3M, 6M, and 12M tabs straight from your ledger. Edits inside Google Sheets do not overwrite SPARK records.
+          </p>
+          {sheetError ? (
+            <p className="tx-sheets-status error" role="alert">{sheetError}</p>
+          ) : sheetInfo?.selected_tab ? (
+            <p className="tx-sheets-status" role="status" aria-live="polite">
+              Last synced {sheetInfo.selected_tab.label} with {sheetInfo.selected_tab.row_count} transactions on {new Date(sheetInfo.synced_at).toLocaleString()}.{' '}
+              <a href={sheetInfo.selected_tab.url} target="_blank" rel="noopener noreferrer" className="legal-link">
+                Open Google Sheets
+                <ExternalLinkCue />
+              </a>
+            </p>
+          ) : null}
+        </div>
+        <div className="tx-sheets-controls">
           <select
-            className="premium-select"
-            aria-label="Filter by review status"
-            value={filters.status}
-            onChange={e => setFilters({ ...filters, status: e.target.value })}
-          >
-            <option value="">All Statuses</option>
-            <option value="approved">Approved</option>
-            <option value="auto_verified">Auto Verified</option>
-            <option value="pending_review">Pending Review</option>
-          </select>
-          <input
-            className="premium-input"
-            type="search"
-            placeholder="Search vendor..."
-            aria-label="Search vendor"
-            name="vendor"
-            key={filters.vendor}
-            defaultValue={filters.vendor}
-          />
-          <button className="premium-btn" type="submit">Search</button>
-          <select
-            className="premium-select"
+            className="tx-select"
             aria-label="Google Sheets sync range"
             value={sheetRange}
             onChange={e => setSheetRange(e.target.value)}
           >
             {GOOGLE_SHEET_WINDOWS.map((window) => (
               <option key={window.value} value={window.value}>
-                Google Sheets {window.label}
+                Window: {window.label}
               </option>
             ))}
           </select>
-          <button className="premium-btn" type="button" onClick={handleOpenGoogleSheets} disabled={sheetSyncing || !organizationId}>
+          <button
+            className="tx-btn"
+            type="button"
+            onClick={handleOpenGoogleSheets}
+            disabled={sheetSyncing || !organizationId}
+          >
             {sheetSyncing ? 'Syncing Sheet...' : 'Sync Google Sheets'}
           </button>
-        </form>
+        </div>
       </div>
 
-      <div className="premium-sheets-note">
-        <span className="premium-sheets-label">Google Sheets View</span>
-        <p className="premium-sheets-copy">
-          Only the active organisation&apos;s transactions are exported into Google Sheets. The `1M`, `3M`, `6M`, and `12M` tabs are generated from your database, and edits inside Google Sheets do not update SPARK transactions.
-        </p>
-        {sheetError ? (
-          <p className="premium-sheets-status error" role="alert">{sheetError}</p>
-        ) : sheetInfo?.selected_tab ? (
-          <p className="premium-sheets-status" role="status" aria-live="polite">
-            Last synced {sheetInfo.selected_tab.label} with {sheetInfo.selected_tab.row_count} transactions on {new Date(sheetInfo.synced_at).toLocaleString()}.{' '}
-            <a href={sheetInfo.selected_tab.url} target="_blank" rel="noopener noreferrer" className="legal-link">
-              Open Google Sheets
-              <ExternalLinkCue />
-            </a>
+      {/* Ledger Table */}
+      <div className="tx-table-wrapper">
+        {pageError && (
+          <p className="error" role="alert" style={{ margin: '16px' }}>
+            {pageError}{' '}
+            <button type="button" className="tx-ghost-btn" onClick={() => fetchTransactions(true)}>
+              Retry
+            </button>
           </p>
-        ) : (
-          <p className="premium-sheets-status">Pick a time window, then sync and open the matching Google Sheets tab.</p>
         )}
-      </div>
-
-      <div className="premium-table-wrapper">
-        {pageError && <p role="alert" style={{ padding: '16px' }}>{pageError} <button type="button" onClick={() => fetchTransactions(true)}>Retry</button></p>}
-        <table className="premium-table">
+        <table className="tx-table">
           <caption className="sr-only">Organization transactions</caption>
           <thead>
             <tr>
               <th scope="col">Date</th>
               <th scope="col">Vendor</th>
+              <th scope="col">Type</th>
               <th scope="col">Category</th>
               <th scope="col">Amount</th>
               <th scope="col">Status</th>
@@ -411,47 +609,103 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan="6" role="status" aria-live="polite" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-secondary)' }}>Loading transactions...</td></tr>}
-            {!loading && !transactions.length && !pageError && <tr><td colSpan="6" style={{ padding: '24px' }}>No transactions match these filters.</td></tr>}
+            {loading && (
+              <tr>
+                <td colSpan="7" role="status" aria-live="polite" style={{ textAlign: 'center', padding: '32px', color: 'var(--text-secondary)' }}>
+                  Loading transactions...
+                </td>
+              </tr>
+            )}
+            {!loading && !transactions.length && !pageError && (
+              <tr>
+                <td colSpan="7" style={{ padding: '28px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                  No transactions match these filters.
+                </td>
+              </tr>
+            )}
             {!loading && transactions.map((tx) => {
               const statusMeta = getReviewStatusMeta(tx);
+              const typeMeta = getTypeMeta(tx.transaction_type);
+              const isIncome = tx.transaction_type === 'income';
               const ocrPanelId = `transaction-ocr-${tx.id}`;
 
               return (
                 <React.Fragment key={tx.id}>
-                  <tr>
-                    <td>{new Date(tx.transaction_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</td>
+                  <tr
+                    onKeyDown={(event) => {
+                      if (editingId === tx.id && event.key === 'Escape') {
+                        handleCancelEdit();
+                      }
+                    }}
+                  >
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {new Date(tx.transaction_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </td>
                     <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         {editingId === tx.id
-                          ? <input className="premium-input" aria-label={`Vendor for ${tx.vendor}`} style={{ width: '100%', padding: '4px 8px' }} value={editForm.vendor} onChange={e => setEditForm({ ...editForm, vendor: e.target.value })} />
-                          : <span style={{ fontWeight: 500 }}>{tx.vendor}</span>
+                          ? (
+                            <input
+                              className="tx-input"
+                              aria-label={`Vendor for ${tx.vendor}`}
+                              style={{ width: '100%', height: '34px' }}
+                              value={editForm.vendor}
+                              onChange={e => setEditForm({ ...editForm, vendor: e.target.value })}
+                            />
+                          )
+                          : <span style={{ fontWeight: 600 }}>{tx.vendor}</span>
                         }
-                        {tx.duplicate_score > 0.8 && <span className="premium-badge badge-red" style={{ padding: '2px 6px', fontSize: '11px' }}>Possible Dup</span>}
+                        {tx.duplicate_score > 0.8 && (
+                          <span className="tx-badge tx-badge-red">Possible Dup</span>
+                        )}
                       </div>
                     </td>
                     <td>
+                      <span className={`tx-badge ${typeMeta.badgeClass}`}>
+                        {typeMeta.label}
+                      </span>
+                    </td>
+                    <td>
                       {editingId === tx.id
-                        ? <input className="premium-input" aria-label={`Category for ${tx.vendor}`} style={{ width: '100%', padding: '4px 8px' }} value={editForm.category} onChange={e => setEditForm({ ...editForm, category: e.target.value })} />
+                        ? (
+                          <input
+                            className="tx-input"
+                            aria-label={`Category for ${tx.vendor}`}
+                            style={{ width: '100%', height: '34px' }}
+                            value={editForm.category}
+                            onChange={e => setEditForm({ ...editForm, category: e.target.value })}
+                          />
+                        )
                         : <span style={{ color: 'var(--text-secondary)' }}>{tx.category}</span>
                       }
                     </td>
-                    <td style={{ fontWeight: 600 }}>
+                    <td className={`tx-amount ${isIncome ? 'tx-amount--income' : ''}`}>
                       {editingId === tx.id
-                        ? <input className="premium-input" type="number" step="0.01" min="0.01" aria-label={`Amount for ${tx.vendor}`} style={{ width: '100%', padding: '4px 8px' }} value={editForm.amount} onChange={e => setEditForm({ ...editForm, amount: e.target.value })} />
-                        : `$${Number(tx.amount).toFixed(2)}`
+                        ? (
+                          <input
+                            className="tx-input"
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            aria-label={`Amount for ${tx.vendor}`}
+                            style={{ width: '110px', height: '34px' }}
+                            value={editForm.amount}
+                            onChange={e => setEditForm({ ...editForm, amount: e.target.value })}
+                          />
+                        )
+                        : `${isIncome ? '+' : '−'}${formatAmount(tx.amount)}`
                       }
                     </td>
                     <td>
-                      <span className={`premium-badge ${statusMeta.badgeClass}`}>
+                      <span className={`tx-badge ${statusMeta.badgeClass}`}>
                         {statusMeta.label}
                       </span>
                     </td>
                     <td>
-                      <div style={{ display: 'flex', gap: '8px' }}>
+                      <div style={{ display: 'flex', gap: '4px', flexWrap: 'nowrap', alignItems: 'center' }}>
                         <button
                           type="button"
-                          className="premium-ghost-btn"
+                          className="tx-ghost-btn"
                           aria-expanded={expandedId === tx.id}
                           aria-controls={ocrPanelId}
                           aria-label={`${expandedId === tx.id ? 'Hide' : 'View'} OCR details for ${tx.vendor}`}
@@ -461,20 +715,30 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                         </button>
                         {canEdit && (editingId === tx.id
                           ? (
-                            <button
-                              type="button"
-                              className="premium-ghost-btn"
-                              disabled={Boolean(savingId)}
-                              style={{ color: 'var(--accent-green)' }}
-                              aria-label={`Save changes for ${tx.vendor}`}
-                              onClick={() => handleSave(tx.id)}
-                            >
-                              {savingId === tx.id ? 'Saving...' : 'Save'}
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                className="tx-ghost-btn tx-ghost-btn--save"
+                                disabled={Boolean(savingId)}
+                                aria-label={`Save changes for ${tx.vendor}`}
+                                onClick={() => handleSave(tx.id)}
+                              >
+                                {savingId === tx.id ? 'Saving...' : 'Save'}
+                              </button>
+                              <button
+                                type="button"
+                                className="tx-ghost-btn tx-ghost-btn--muted"
+                                disabled={Boolean(savingId)}
+                                aria-label={`Cancel editing ${tx.vendor}`}
+                                onClick={handleCancelEdit}
+                              >
+                                Cancel
+                              </button>
+                            </>
                           ) : (
                             <button
                               type="button"
-                              className="premium-ghost-btn"
+                              className="tx-ghost-btn"
                               aria-label={`Edit transaction for ${tx.vendor}`}
                               onClick={() => handleEdit(tx)}
                             >
@@ -487,10 +751,10 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                   </tr>
                   {expandedId === tx.id && (
                     <tr>
-                      <td colSpan="6" style={{ padding: 0 }}>
-                        <div id={ocrPanelId} className="premium-ocr-panel" role="region" aria-label={`OCR details for ${tx.vendor}`}>
+                      <td colSpan="7" style={{ padding: 0 }}>
+                        <div id={ocrPanelId} className="tx-ocr-panel" role="region" aria-label={`OCR details for ${tx.vendor}`}>
                           {expandedData ? (
-                            <div className="premium-ocr-grid">
+                            <div className="tx-ocr-grid">
                               <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
                                 <div>
                                   <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '4px' }}>Extraction Confidence</span>
@@ -501,13 +765,13 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                                 {tx.duplicate_score > 0.8 && (
                                   <div>
                                     <span style={{ color: 'var(--accent-red)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '4px' }}>Duplicate Warning</span>
-                                    <strong>Matches #{tx.duplicate_of_transaction_id?.substring(0,8)}...</strong>
+                                    <strong>Matches #{tx.duplicate_of_transaction_id?.substring(0, 8)}...</strong>
                                   </div>
                                 )}
                               </div>
                               <div style={{ marginTop: '12px' }}>
                                 <span style={{ color: 'var(--text-secondary)', display: 'block', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '8px' }}>Raw Extracted Text</span>
-                                <div className="premium-ocr-pre">
+                                <div className="tx-ocr-pre">
                                   {expandedData.document?.extracted_text || expandedData.document?.text_content || 'No raw text available'}
                                 </div>
                               </div>
@@ -536,7 +800,7 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                                     href={previewUrl}
                                     download={expandedData.document?.original_name || 'document'}
                                     rel="noreferrer"
-                                    className="premium-ghost-btn"
+                                    className="tx-ghost-btn"
                                     style={{ padding: 0 }}
                                   >
                                     Download document
@@ -546,7 +810,11 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
                                 )}
                               </div>
                             </div>
-                          ) : <span role={previewError ? 'alert' : 'status'} aria-live="polite" style={{ color: previewError ? 'var(--accent-red)' : 'var(--text-secondary)' }}>{previewError || 'Loading receipt details...'}</span>}
+                          ) : (
+                            <span role={previewError ? 'alert' : 'status'} aria-live="polite" style={{ color: previewError ? 'var(--accent-red)' : 'var(--text-secondary)' }}>
+                              {previewError || 'Loading receipt details...'}
+                            </span>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -556,11 +824,13 @@ export default function TransactionsPage({ activeOrganizationId, token: tokenPro
             })}
           </tbody>
         </table>
-        <nav aria-label="Transactions pagination" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: '12px' }}>
-          <span aria-live="polite" style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Page {page} · {transactions.length} shown · {total} total</span>
+        <nav aria-label="Transactions pagination" className="tx-pagination">
+          <span aria-live="polite" style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+            Page {page} · {transactions.length} shown · {total} total
+          </span>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" className="premium-btn" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <button type="button" className="premium-btn" disabled={loading || page * pageSize >= total} onClick={() => setPage(page + 1)}>Next</button>
+            <button type="button" className="tx-btn" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+            <button type="button" className="tx-btn" disabled={loading || page * pageSize >= total} onClick={() => setPage(page + 1)}>Next</button>
           </div>
         </nav>
       </div>
